@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cannotlah Beryl process pilot v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "device_id",
+    "session_id",
+    "event_id",
+    "monotonic_ns",
+    "category",
+    "process",
+    "source",
+    "outcome",
+    "coverage",
+    "firmware",
+    "role_id",
+    "resource_class",
+    "subject_process"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 3
+    },
+    "device_id": {
+      "const": "beryl-lab"
+    },
+    "session_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "monotonic_ns": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "category": {
+      "const": "process_lifecycle"
+    },
+    "process": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,9}:[0-9]{1,20}$"
+    },
+    "source": {
+      "const": "sched_tracepoint"
+    },
+    "outcome": {
+      "const": "completed"
+    },
+    "coverage": {
+      "enum": [
+        "observed",
+        "partial"
+      ]
+    },
+    "wall_unix_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "firmware": {
+      "const": "4.9.0-op24"
+    },
+    "role_id": {
+      "enum": [
+        "dropbear",
+        "uhttpd",
+        "cannotlah-lab",
+        "unknown"
+      ]
+    },
+    "resource_class": {
+      "enum": [
+        "fork",
+        "exec",
+        "exit"
+      ]
+    },
+    "subject_process": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,9}:[0-9]{1,20}$"
+    }
+  },
+  "if": {
+    "properties": {
+      "role_id": {
+        "const": "unknown"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "coverage": {
+        "const": "partial"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "coverage": {
+        "const": "observed"
+      }
+    }
+  }
+}
