@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "mode": "audit",
+  "model": "GL-MT3000",
+  "firmware": "4.9.0-op24",
+  "roles": [
+    {
+      "role_id": "clock",
+      "unexpected_severity": "low",
+      "expected": [
+        {"category": "network_connection", "resource_class": "time_server", "outcome": "completed"}
+      ],
+      "invariants": []
+    },
+    {
+      "role_id": "resolver",
+      "unexpected_severity": "medium",
+      "expected": [
+        {"category": "configuration_access", "resource_class": "dns_config", "outcome": "completed"},
+        {"category": "network_connection", "resource_class": "dns_upstream", "outcome": "attempted"},
+        {"category": "process_lifecycle", "resource_class": "worker", "outcome": "completed"}
+      ],
+      "invariants": [
+        {
+          "id": "resolver-management-config",
+          "category": "configuration_access",
+          "resource_class": "management_config",
+          "severity": "high",
+          "exceptions": [
+            {"outcome": "denied", "rationale": "The synthetic permission check is expected to be denied."}
+          ]
+        }
+      ]
+    }
+  ]
+}

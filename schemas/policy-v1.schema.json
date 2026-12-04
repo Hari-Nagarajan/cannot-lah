@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cannotlah fixture policy v1",
+  "$defs": {
+    "label": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "not": {
+        "const": "unknown"
+      }
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "attempted",
+        "denied"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "resource_class",
+        "outcome"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "process_lifecycle",
+            "network_connection",
+            "configuration_access"
+          ]
+        },
+        "resource_class": {
+          "$ref": "#/$defs/label"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        }
+      }
+    },
+    "exception": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome",
+        "rationale"
+      ],
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "invariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "resource_class",
+        "severity",
+        "exceptions"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "category": {
+          "enum": [
+            "process_lifecycle",
+            "network_connection",
+            "configuration_access"
+          ]
+        },
+        "resource_class": {
+          "$ref": "#/$defs/label"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "exceptions": {
+          "type": "array",
+          "maxItems": 2,
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/exception"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role_id",
+        "expected",
+        "unexpected_severity",
+        "invariants"
+      ],
+      "properties": {
+        "role_id": {
+          "$ref": "#/$defs/label"
+        },
+        "expected": {
+          "type": "array",
+          "maxItems": 128,
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/observation"
+          },
+          "uniqueItems": true
+        },
+        "unexpected_severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "invariants": {
+          "type": "array",
+          "maxItems": 128,
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/invariant"
+          },
+          "uniqueItems": true
+        }
+      },
+      "anyOf": [
+        {
+          "properties": {
+            "expected": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "properties": {
+            "invariants": {
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "revision",
+    "mode",
+    "model",
+    "firmware",
+    "roles"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "mode": {
+      "enum": [
+        "learn",
+        "audit"
+      ]
+    },
+    "model": {
+      "const": "GL-MT3000"
+    },
+    "firmware": {
+      "$ref": "#/$defs/label"
+    },
+    "roles": {
+      "type": "array",
+      "maxItems": 32,
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/role"
+      },
+      "uniqueItems": true
+    }
+  }
+}
