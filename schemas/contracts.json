@@ -1,0 +1,26 @@
+{
+  "event-v1": {
+    "architecture": "docs/architecture.md#envelope-v1",
+    "test": "cli_contract",
+    "validator": "src/events.rs",
+    "examples": "tests/fixtures/events.jsonl"
+  },
+  "event-v2": {
+    "architecture": "docs/architecture.md#attributed-fixtures-v2",
+    "test": "strict_attribution_and_session_scope",
+    "validator": "src/events.rs",
+    "examples": "tests/fixtures/offline-audit/training.jsonl"
+  },
+  "event-v3": {
+    "architecture": "docs/architecture.md#pilot-envelope-v3",
+    "test": "pilot_rejects_event_file_as_measurements",
+    "validator": "src/events.rs",
+    "examples": "tools/schema_checks.py"
+  },
+  "policy-v1": {
+    "architecture": "docs/architecture.md#offline-audit",
+    "test": "frozen_inputs_match",
+    "validator": "src/policy.rs",
+    "examples": "policies/examples/beryl-r1.json"
+  }
+}
