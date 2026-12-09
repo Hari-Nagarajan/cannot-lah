@@ -1,0 +1,49 @@
+local install, err = package.loadlib("__CANNOTLAH_WORK__/worker-filter.so", "luaopen_cannotlah")
+if not install then
+  ngx.log(ngx.ERR, "worker filter load failed: ", err)
+  os.exit(111)
+end
+install("__CANNOTLAH_CONFIG__")
+-- The installed system status module uses io.popen("date +'%z'"). Supply
+-- that one read-only libc value without granting process execution.
+io.popen = function(command, mode)
+  if mode ~= nil and mode ~= "r" then
+    return nil, "process launch disabled"
+  end
+  local output
+  if command == "date +'%z'" then
+    output = os.date("%z")
+  else
+    local ssid_command = [=[        mac=""
+        if [ -f /proc/gl-hw-info/device_mac ]; then
+            mac=$(cat /proc/gl-hw-info/device_mac | tr -d ':' | cut -c10-12)
+        else
+            mac=$(cat /proc/sys/kernel/random/uuid | cut -c1-3)
+        fi
+        . /lib/functions/gl_util.sh 2>/dev/null
+        generate_default_ssid '%s' "$mac"
+    ]=]
+    local band
+    if command == string.format(ssid_command, "2g") then band = "2g" end
+    if command == string.format(ssid_command, "5g") then band = "5g" end
+    if not band then return nil, "process launch disabled" end
+    local file = io.open("__CANNOTLAH_WORK__/default-ssid", "r")
+    if not file then return nil, "default SSID unavailable" end
+    local stem = file:read("*l")
+    file:close()
+    if not stem or not stem:match("^GL%-MT3000%-%x%x%x$") then
+      return nil, "invalid default SSID"
+    end
+    output = stem .. (band == "5g" and "-5G" or "")
+  end
+  local consumed = false
+  return {
+    read = function(_, format)
+      if consumed then return nil end
+      consumed = true
+      if format == "*a" then return output .. "\n" end
+      return output
+    end,
+    close = function() return true end
+  }
+end
