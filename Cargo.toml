@@ -9,6 +9,10 @@ default-run = "cannotlah"
 name = "cannotlah"
 path = "src/main.rs"
 
+[[bin]]
+name = "cannotlah-ubus-broker"
+path = "targets/gl-mt3000/ubus-broker.rs"
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
