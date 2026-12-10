@@ -1,0 +1,9 @@
+local module = dofile('/usr/lib/lua/oui/utils.lua')
+local readfile = module.readfile
+module.readfile = function(name, format)
+  if name == '/usr/share/gl-eth-ports.json' then
+    return readfile('__CANNOTLAH_WORK__/gl-eth-ports.json', format)
+  end
+  return readfile(name, format)
+end
+return module
