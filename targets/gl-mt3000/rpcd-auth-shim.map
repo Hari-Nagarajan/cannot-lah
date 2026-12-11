@@ -1,0 +1,7 @@
+{
+  global:
+    crypt;
+    getspnam;
+  local:
+    *;
+};
