@@ -30,6 +30,10 @@ name = "cannotlah-firmware-metadata-trial"
 path = "targets/gl-mt3000/firmware-metadata-trial.rs"
 
 [[bin]]
+name = "cannotlah-luci-restore"
+path = "targets/gl-mt3000/luci-restore.rs"
+
+[[bin]]
 name = "cannotlah-edgerouter-status-trial"
 path = "targets/gl-mt3000/edgerouter-status-trial.rs"
 
