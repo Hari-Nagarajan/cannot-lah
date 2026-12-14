@@ -25,6 +25,14 @@ path = "targets/gl-mt3000/web-auth-smoke.rs"
 name = "cannotlah-firmware-stage"
 path = "targets/gl-mt3000/firmware-stage.rs"
 
+[[bin]]
+name = "cannotlah-firmware-metadata-trial"
+path = "targets/gl-mt3000/firmware-metadata-trial.rs"
+
+[[bin]]
+name = "cannotlah-edgerouter-status-trial"
+path = "targets/gl-mt3000/edgerouter-status-trial.rs"
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
