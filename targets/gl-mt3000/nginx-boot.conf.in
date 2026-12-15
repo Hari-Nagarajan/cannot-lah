@@ -1,0 +1,56 @@
+env TZ;
+user root root;
+worker_processes 2;
+pid __CANNOTLAH_RUNTIME__/nginx.pid;
+error_log __CANNOTLAH_RUNTIME__/nginx.error notice;
+events { worker_connections 64; }
+http {
+  include /etc/nginx/mime.types;
+  access_log off;
+  lua_package_path "__CANNOTLAH_RUNTIME__/lua/?.lua;/usr/lib/lua/?.lua;;";
+  lua_shared_dict shmem 12k;
+  lua_shared_dict nonces 16k;
+  lua_shared_dict sessions 16k;
+  init_by_lua_file /usr/share/gl-ngx/oui-init.lua;
+  init_worker_by_lua_file __CANNOTLAH_RUNTIME__/lua/worker-init.lua;
+  gzip_static on;
+  client_max_body_size 129m;
+  root /www;
+  index gl_home.html;
+  server {
+    listen 80;
+    listen [::]:80;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    ssl_certificate /etc/nginx/nginx.cer;
+    ssl_certificate_key /etc/nginx/nginx.key;
+    rewrite ^/index.html / permanent;
+    location = /rpc {
+      access_by_lua_file __CANNOTLAH_RUNTIME__/lua/oui-access.lua;
+      content_by_lua_file __CANNOTLAH_RUNTIME__/lua/oui-rpc.lua;
+      add_header Content-Type application/json;
+      add_header X-Frame-Options DENY;
+    }
+    location = /ws { access_by_lua_file __CANNOTLAH_RUNTIME__/lua/oui-access.lua; content_by_lua_file __CANNOTLAH_RUNTIME__/lua/ws-limited.lua; add_header X-Frame-Options DENY; }
+    location = /download { access_by_lua_file __CANNOTLAH_RUNTIME__/lua/oui-access.lua; content_by_lua_file __CANNOTLAH_RUNTIME__/lua/download-limited.lua; add_header X-Frame-Options DENY; }
+    location = /upload { content_by_lua_file __CANNOTLAH_RUNTIME__/lua/upload-limited.lua; }
+    location = /logfeedback { return 403; }
+    location /control/ { return 403; }
+    location = /handle_404 { return 404; }
+    location = /cgi-bin/glc {
+      access_by_lua_file __CANNOTLAH_RUNTIME__/lua/oui-access.lua;
+      include /etc/nginx/fastcgi_params;
+      fastcgi_param SCRIPT_FILENAME /www/cgi-bin/glc;
+      fastcgi_pass unix:__CANNOTLAH_RUNTIME__/gate.sock;
+    }
+    location ^~ /cgi-bin/ { return 403; }
+    location ~.*\.(html|png|jpg|svg)$ {
+      access_by_lua_file __CANNOTLAH_RUNTIME__/lua/oui-access.lua;
+      add_header Cache-Control "private, no-store, no-cache, must-revalidate, proxy-revalidate";
+      add_header X-Frame-Options DENY;
+    }
+    location / { access_by_lua_file __CANNOTLAH_RUNTIME__/lua/oui-access.lua; }
+  }
+}

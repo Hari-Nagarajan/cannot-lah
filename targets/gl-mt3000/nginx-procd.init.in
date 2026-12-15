@@ -1,0 +1,40 @@
+#!/bin/sh /etc/rc.common
+# Offline candidate only. The manifest digest is supplied independently when
+# a reviewed installation is staged; this file is not in the artifact bundle.
+factory_init=/usr/lib/cannotlah/factory-nginx.init
+factory_sha256=4b002d05d2f2c31e56ae29057e7b7d96a916398399c179c906ae9aecbfdc2340
+install_dir=/usr/lib/cannotlah/web-boot-v1
+manifest_sha256=__CANNOTLAH_MANIFEST_SHA256__
+verifier_sha256=__CANNOTLAH_VERIFIER_SHA256__
+
+if [ ! -f "$factory_init" ] ||
+   ! printf '%s  %s\n' "$factory_sha256" "$factory_init" | sha256sum -c - >/dev/null 2>&1; then
+    echo 'cannotlah: pinned factory nginx init missing or changed' >&2
+    exit 1
+fi
+. "$factory_init"
+
+# Keep the factory boot() Wi-Fi wait and the config trigger, while replacing
+# every route that starts or reloads the web listener.
+START=80
+USE_PROCD=1
+start_service() {
+    [ "$(id -u)" = 0 ] || return 1
+    [ -d /var/log/nginx ] || mkdir -p /var/log/nginx
+    [ -d /var/lib/nginx ] || mkdir -p /var/lib/nginx
+    printf '%s  %s\n' "$verifier_sha256" "$install_dir/boot-verify" |
+        sha256sum -c - >/dev/null 2>&1 || return 1
+    "$install_dir/boot-verify" "$install_dir" "$manifest_sha256" || return 1
+    procd_open_instance instance1
+    procd_set_param command "$install_dir/boot-runner" "$install_dir" "$manifest_sha256"
+    procd_set_param file /etc/nginx/nginx.conf
+    procd_set_param respawn 5 5 -1
+    procd_close_instance
+}
+reload_service() {
+    stop
+    start
+}
+stop_service() {
+    :
+}
