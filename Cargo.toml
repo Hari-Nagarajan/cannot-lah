@@ -30,6 +30,14 @@ name = "cannotlah-web-preflight"
 path = "targets/gl-mt3000/web-preflight.rs"
 
 [[bin]]
+name = "cannotlah-web-boot-verify"
+path = "targets/gl-mt3000/web-boot-verify.rs"
+
+[[bin]]
+name = "cannotlah-web-boot-prepare"
+path = "targets/gl-mt3000/web-boot-prepare.rs"
+
+[[bin]]
 name = "cannotlah-firmware-metadata-trial"
 path = "targets/gl-mt3000/firmware-metadata-trial.rs"
 
