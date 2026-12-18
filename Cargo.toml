@@ -38,6 +38,14 @@ name = "cannotlah-web-boot-prepare"
 path = "targets/gl-mt3000/web-boot-prepare.rs"
 
 [[bin]]
+name = "cannotlah-web-boot-runner"
+path = "targets/gl-mt3000/web-boot-runner.rs"
+
+[[bin]]
+name = "cannotlah-web-boot-supervisor"
+path = "targets/gl-mt3000/web-boot-supervisor.rs"
+
+[[bin]]
 name = "cannotlah-firmware-metadata-trial"
 path = "targets/gl-mt3000/firmware-metadata-trial.rs"
 

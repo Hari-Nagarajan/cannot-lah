@@ -1,0 +1,9 @@
+#!/bin/sh /etc/rc.common
+# Starts before nginx so recovery survives a failed confined panel boot.
+START=79
+USE_PROCD=1
+start_service() {
+    procd_open_instance instance1
+    procd_set_param command /usr/bin/timeout 230 /bin/sh /usr/lib/cannotlah/boot-recovery-guard.sh cea28437730c2c10f3907803eb7fd13d012f7a63d74ce54e7f03fec8f2648654
+    procd_close_instance
+}
