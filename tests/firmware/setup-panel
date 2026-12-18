@@ -1,0 +1,55 @@
+# Called from test-init inside the disposable guest only.
+mkdir -p /tmp /fw/tmp/run/ubus /fw/vm/oui
+cp /cases /mode /panel /broker /inventory /profile /fw/
+cp /fw/usr/share/gl-ngx/oui-access.lua /fw/usr/share/gl-ngx/oui-rpc.lua /fw/vm/
+chmod 644 /fw/vm/*.lua
+# Use the firmware account tools and an ephemeral fixture. No host credentials.
+head -c 32 /dev/urandom | sha256sum | cut -c1-24 > /fw/guest-password
+chmod 600 /fw/guest-password
+cat /fw/guest-password /fw/guest-password | chroot /fw passwd root >/dev/null 2>&1
+run_helper(){
+    echo 0 > "/sys/fs/cgroup/${work##*/}.local/cgroup.procs" || exit 1
+    exec chroot /fw "$@"
+}
+wait_socket() {
+    for n in $(seq 1 150); do
+        [ ! -S "$1" ] || return 0
+        sleep .05
+    done
+    echo "Socket unavailable $1"
+    exit 1
+}
+downstream(){
+    if [ "$(cat /mode)" = candidate ]; then
+        run_helper "$@"
+    else
+        exec chroot /fw "$@"
+    fi
+}
+downstream /sbin/ubusd >/tmp/bus.log 2>&1 &
+wait_socket /fw/tmp/run/ubus/ubus.sock
+downstream eco /usr/sbin/gl-ngx-session >/tmp/session.log 2>&1 &
+wait_socket /fw/tmp/run/ngx-ubus-proxy.sock
+
+cp /dispatch.lua /fw/vm/oui/rpc.lua
+rpc=/fw/vm/real-rpc.lua
+cp /fw/usr/lib/lua/oui/rpc.lua "$rpc"
+if [ "$(cat /mode)" = candidate ]; then
+    cp /ui.lua /dns.lua /edgerouter.lua /luci.lua /local-access.lua /upgrade.lua /nginx-listen.conf /fw/vm/
+    sed -i '/local script = ".*oui-httpd.*" .. object/a\        if object == "ui" or object == "dns" or object == "edgerouter" or object == "luci" or object == "local-access" or object == "upgrade" then script = "/vm/" .. object .. ".lua" end' "$rpc"
+    grep -q '/vm/' "$rpc"
+    mkdir -m 700 /fw$work/uci-override /fw$work/uci-delta
+    chmod -R go-w /fw$work/config
+    run_helper /broker "$work/broker.sock" 60001 >/tmp/broker.log 2>&1 &
+    wait_socket /fw$work/broker.sock
+    sed "s#/var/run/ngx-ubus-proxy.sock#$work/broker.sock#g" /fw/usr/lib/lua/oui/ubus.lua > /fw/vm/oui/ubus.lua
+fi
+
+if [ "$(cat /mode)" = candidate ]; then
+    cp /glc /policy.json /fw$work/
+    cp /gate /fw/
+    run_helper /gate "$work/gate.sock" >/tmp/gate.log 2>&1 &
+else
+    chroot /fw /usr/bin/fcgiwrap -c 1 -s "unix:$work/gate.sock" >/tmp/gate.log 2>&1 &
+fi
+wait_socket /fw$work/gate.sock

@@ -1,0 +1,100 @@
+# Only used in the disposable operations profile.
+touch /fw/etc/config/network
+chroot /fw uci set network.lan=interface
+chroot /fw uci set network.lan.ipaddr=192.168.8.1
+chroot /fw uci set network.lan.netmask=255.255.255.0
+chroot /fw uci set network.lan.proto=static
+chroot /fw uci set network.lan.device=br-lan
+chroot /fw uci commit network
+chroot /fw uci set dhcp.lan=dhcp
+chroot /fw uci set dhcp.lan.interface=lan
+chroot /fw uci set dhcp.lan.start=100
+chroot /fw uci set dhcp.lan.limit=150
+chroot /fw uci commit dhcp
+chroot /fw uci batch <<'UCI'
+set wireguard.group_4621=groups
+set wireguard.group_4621.group_name=Existing
+set wireguard.group_4621.group_type=2
+set ovpnclient.lab=groups
+set ovpnclient.lab.group_id=24621
+set ovpnclient.lab.group_name=Existing
+set ovpnclient.lab.group_type=2
+set dhcp.lab=host
+set dhcp.lab.mac=02:11:22:33:44:22
+set dhcp.lab.ip=192.168.8.22
+set dhcp.lab.tag=Existing
+set firewall.lab=rule
+set firewall.lab.name=Existing
+set firewall.lab.src=wan
+set firewall.lab.dest=lan
+set firewall.lab.proto=tcp
+set firewall.lab.dest_ip=192.168.8.22
+set firewall.lab.dest_port=8000
+set firewall.lab.target=REJECT
+set firewall.lab.enabled=1
+set firewall.lab.gl_prio=2
+commit
+UCI
+# Additional records allow edits and deletes to run even if creation fails.
+chroot /fw uci batch <<'UCI'
+set parental_control_v2.group1234567=group
+set parental_control_v2.group1234567.name=Student
+set parental_control_v2.group1234567.enabled=1
+set parental_control_v2.group1234567.schedules_enabled=0
+set parental_control_v2.group1234567.schedules_days=everyday
+add_list parental_control_v2.group1234567.macs=02:11:22:33:44:66
+set parental_control_v2.group1234567.default_rule=rule1234567
+set parental_control_v2.rule1234567=rule
+set parental_control_v2.rule1234567.manual=1
+set parental_control_v2.rule1234567.action=POLICY_DROP
+add_list parental_control_v2.rule1234567.category=gambling
+set firewall.alpha=rule
+set firewall.alpha.name=GLACL_alpha
+set firewall.alpha.src=lan
+set firewall.alpha.dest=wan
+set firewall.alpha.dest_port=80
+set firewall.alpha.enabled=1
+set firewall.alpha.family=ipv4
+set firewall.alpha.target=REJECT
+add_list firewall.alpha.proto=tcp
+add_list firewall.alpha.src_ip=192.168.8.11
+add_list firewall.alpha.dest_ip=192.0.2.1
+set firewall.beta=rule
+set firewall.beta.name=GLACL_beta
+set firewall.beta.src=lan
+set firewall.beta.dest=wan
+set firewall.beta.dest_port=80
+set firewall.beta.enabled=1
+set firewall.beta.family=ipv4
+set firewall.beta.target=REJECT
+add_list firewall.beta.proto=tcp
+add_list firewall.beta.src_ip=192.168.8.11
+add_list firewall.beta.dest_ip=192.0.2.1
+commit
+UCI
+
+# Factory first-boot port-forward table and two saved UI rules.
+touch /fw/etc/config/port_forward
+chroot /fw uci batch <<'UCI'
+set port_forward.web=redirect
+set port_forward.web.name=GL-web
+set port_forward.web.target=DNAT
+set port_forward.web.src=wan
+set port_forward.web.dest=lan
+set port_forward.web.src_dport=8000
+set port_forward.web.dest_port=8000
+set port_forward.web.proto=tcp
+set port_forward.web.dest_ip=192.168.8.66
+set port_forward.web.enabled=1
+set port_forward.test=redirect
+set port_forward.test.name=GL-test
+set port_forward.test.target=DNAT
+set port_forward.test.src=wan
+set port_forward.test.dest=lan
+set port_forward.test.src_dport=8001
+set port_forward.test.dest_port=8001
+set port_forward.test.proto=tcp
+set port_forward.test.dest_ip=192.168.8.66
+set port_forward.test.enabled=1
+commit port_forward
+UCI

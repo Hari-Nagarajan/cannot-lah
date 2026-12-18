@@ -1,0 +1,198 @@
+#!/bin/sh
+/bin/busybox --install -s /bin
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+trap 'set +e; echo FAILED restart_stage=${restart_stage:-none}; tail -8 /fw/tmp/error 2>/dev/null; tail -8 /fw/tmp/panel-after-restart.log 2>/dev/null; tail -4 /tmp/broker.log 2>/dev/null; poweroff -f' EXIT
+set -eu
+mount -t devtmpfs dev /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+modprobe loop
+modprobe squashfs
+modprobe overlay
+mkdir /rom /fw /ram
+mount -t squashfs -o loop,ro /root.img /rom
+mount -t tmpfs tmpfs /ram
+mkdir /ram/top /ram/work
+mount -t overlay overlay -o lowerdir=/rom,upperdir=/ram/top,workdir=/ram/work /fw
+for dir in proc sys dev; do mount -o bind /$dir /fw/$dir; done
+ip link set lo up
+touch /dev/log
+work=/tmp/cannotlah-webpath.Vm1234
+mkdir -p /fw/tmp/run /fw/tmp/log/nginx /fw/tmp/lib/nginx /fw/tmp/lock /fw$work /fw/mnt
+chroot /fw /bin/sh -c "echo nameserver 127.0.0.1 > /etc/resolv.conf"
+# Change only the in-memory overlay, before the worker's config snapshot.
+if [ "$(cat /profile)" = configured ]; then
+    chroot /fw uci set gl_led.global.led_enable=0
+    chroot /fw uci set glipv6.globals.enabled=1
+    chroot /fw uci commit gl_led
+    chroot /fw uci commit glipv6
+fi
+for assignment in 'gl-dns-v2.@dns[0].force_dns=0' 'gl-dns-v2.@dns[0].override_vpn=0'; do
+    chroot /fw uci set "$assignment"
+done
+chroot /fw uci commit gl-dns-v2
+if [ "$(cat /profile)" = operations ]; then . /seed; fi
+cp -r /fw/etc/config /fw$work/
+chmod -R a+rX /fw$work/config
+if [ "$(cat /mode)" = candidate ]; then
+    cat > /fw$work/config/uhttpd <<'EOF'
+config uhttpd 'main'
+    list listen_http '0.0.0.0:80'
+    list listen_http '[::]:80'
+    list listen_https '0.0.0.0:443'
+    list listen_https '[::]:443'
+EOF
+    chmod 644 /fw$work/config/uhttpd
+    # Inert overlay stand-in: the route must deny LuCI even if a CGI path exists.
+    printf 'inert LuCI CGI stand-in\n' > /fw/www/cgi-bin/luci
+    chmod 644 /fw/www/cgi-bin/luci
+fi
+cp /filter.so /fw/
+hook=""
+cgi_guard=""
+if [ "$(cat /mode)" = candidate ]; then
+    hook="init_worker_by_lua_file /install.lua;"
+    cgi_guard="location ^~ /cgi-bin/ { return 403; }"
+    echo "assert(package.loadlib('/filter.so', 'luaopen_cannotlah'))('$work/config')" > /fw/install.lua
+fi
+if [ "$(cat /mode)" = candidate ]; then
+    mkdir -p /sys/fs/cgroup "$work"
+    mount -t cgroup2 none /sys/fs/cgroup
+    /network-policy --helpers "$work"
+    /network-policy --trial-network "$work"
+fi
+. /setup-panel
+start_panel() (
+    if [ "$(cat /mode)" = candidate ]; then
+        echo 0 > "/sys/fs/cgroup/${work##*/}/cgroup.procs" || exit 1
+    fi
+    exec chroot /fw /usr/sbin/nginx -c /test.conf
+)
+check_group() {
+    if [ "$(cat /mode)" = candidate ]; then
+        for pid in "$master" "${worker% }"; do
+            grep -Fxq "0::/${work##*/}" "/proc/$pid/cgroup"
+        done
+    fi
+}
+cat > /fw/test.conf <<EOF
+user root root;
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /tmp/error warn;
+events { worker_connections 64; }
+http {
+  access_log off;
+  lua_package_path "/vm/?.lua;/usr/lib/lua/?.lua;;";
+  include /etc/nginx/mime.types;
+  lua_shared_dict shmem 12k;
+  lua_shared_dict nonces 16k;
+  lua_shared_dict sessions 16k;
+  init_by_lua_file /usr/share/gl-ngx/oui-init.lua;
+  $hook
+  server {
+    listen 127.0.0.1:18086;
+    root /www;
+    index gl_home.html;
+    location = /cgi-bin/glc {
+      internal;
+      access_by_lua_file /vm/oui-access.lua;
+      include /etc/nginx/fastcgi_params;
+      fastcgi_param SCRIPT_FILENAME /www/cgi-bin/glc;
+      fastcgi_pass unix:$work/gate.sock;
+    }
+    $cgi_guard
+    location = /rpc {
+      access_by_lua_file /vm/oui-access.lua;
+      content_by_lua_file /vm/oui-rpc.lua;
+    }
+  }
+}
+EOF
+start_panel
+url=http://127.0.0.1:18086
+wget -qO /body "$url/"
+cmp /body /rom/www/gl_home.html
+master=$(cat /fw/tmp/nginx.pid)
+worker=$(cat /proc/$master/task/$master/children)
+status=/proc/${worker% }/status
+identity() {
+    awk '/^Uid:|^NoNewPrivs:|^Seccomp:/ {print $2}' "$status" | xargs
+}
+check_group
+echo "WORKER $(identity)"
+find /rom/www -type f ! -path '/rom/www/cgi-bin/*' | sort > /assets
+count=0
+while read -r path; do
+    wget -qO /body "$url${path#/rom/www}" || { echo "GET failed $path"; exit 1; }
+    cmp /body "$path"
+    count=$((count+1))
+done < /assets
+echo "ASSETS $count"
+cp /fw/etc/config/oui-httpd /before-ui
+cp /fw/etc/config/dhcp /before-dhcp
+cp /fw/etc/config/edgerouter /before-edge
+cp /fw/etc/config/uhttpd /before-uhttpd
+cp /fw/etc/config/upgrade /before-upgrade
+if [ "$(cat /mode)" = candidate ]; then cp /fw/www/cgi-bin/luci /before-luci; fi
+cp /fw/etc/nginx/conf.d/gl.conf /before-nginx-gl
+chroot /fw /panel
+if [ "$(cat /mode)" = candidate ]; then
+    cmp /before-ui /fw/etc/config/oui-httpd
+    cmp /before-dhcp /fw/etc/config/dhcp
+    cmp /before-edge /fw/etc/config/edgerouter
+    cmp /before-uhttpd /fw/etc/config/uhttpd
+    cmp /before-upgrade /fw/etc/config/upgrade
+    cmp /before-nginx-gl /fw/etc/nginx/conf.d/gl.conf
+    cmp /before-luci /fw/www/cgi-bin/luci
+fi
+test "$worker" = "$(cat /proc/$master/task/$master/children)"
+if [ "$(cat /mode)" = candidate ] && [ "$(cat /profile)" != operations ]; then
+    restart_stage=stopping_old_master
+    original_master=$master
+    original_worker=$worker
+    kill "$master"
+    n=0
+    while [ -d "/proc/$master" ] || [ -d "/proc/${original_worker% }" ]; do
+        n=$((n+1)); [ "$n" -lt 10 ]; sleep 1
+    done
+    start_panel
+    restart_stage=waiting_new_pid
+    n=0
+    while [ ! -s /fw/tmp/nginx.pid ]; do
+        n=$((n+1)); [ "$n" -lt 10 ]; sleep 1
+    done
+    master=$(cat /fw/tmp/nginx.pid)
+    [ "$master" != "$original_master" ]
+    n=0
+    worker=
+    while [ -z "$worker" ]; do
+        worker=$(cat /proc/$master/task/$master/children)
+        [ -n "$worker" ] && break
+        n=$((n+1)); [ "$n" -lt 10 ]; sleep 1
+    done
+    [ "$worker" != "$original_worker" ]
+    status=/proc/${worker% }/status
+    restart_stage=checking_new_worker
+    n=0
+    until [ "$(identity)" = '60001 1 2' ]; do
+        n=$((n+1)); [ "$n" -lt 10 ]; sleep 1
+        worker=$(cat /proc/$master/task/$master/children)
+        [ -n "$worker" ]
+        status=/proc/${worker% }/status
+    done
+    check_group
+    restart_stage=exercising_restarted_panel
+    chroot /fw /panel > /fw/tmp/panel-after-restart.log
+    restart_stage=comparing_files_after_restart
+    cmp /before-ui /fw/etc/config/oui-httpd
+    cmp /before-dhcp /fw/etc/config/dhcp
+    cmp /before-edge /fw/etc/config/edgerouter
+    cmp /before-uhttpd /fw/etc/config/uhttpd
+    cmp /before-upgrade /fw/etc/config/upgrade
+    cmp /before-nginx-gl /fw/etc/nginx/conf.d/gl.conf
+    cmp /before-luci /fw/www/cgi-bin/luci
+    echo 'RESTART confined_worker=60001,1,2 panel=passed luci_cgi=403 protected_files=unchanged'
+fi
+echo "END $(identity)"
+poweroff -f
