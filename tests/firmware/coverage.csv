@@ -1,0 +1,321 @@
+pair,handler,local_result,validation,remaining_check
+adguardhome.get_config,lua,read matched,service,Verify DNS replies and rebind behavior with a test resolver
+adguardhome.set_config,lua,unchanged readback,service,Verify DNS replies and rebind behavior with a test resolver
+black_white_list.get_config,lua,read matched,traffic,Connect test clients and verify actual filtering and client counters
+black_white_list.set_config,lua,HTTP 500,traffic,Connect test clients and verify actual filtering and client counters
+black_white_list.set_single_mac,lua,dispatch only,traffic,Connect test clients and verify actual filtering and client counters
+cable.get_config,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+cable.get_ports_config,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+cable.get_ports_status,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+cable.get_status,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+cable.init_status,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+cable.set_config,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+cable.set_port_config,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+cable.wan_proto_detect,lua,dispatch only,board,"Check WAN and LAN link state, negotiation and port assignment with cables"
+clients.clean_traffic,lua,dispatch only,traffic,Connect test clients and verify actual filtering and client counters
+clients.get_list,lua,read matched,traffic,Connect test clients and verify actual filtering and client counters
+clients.get_status,lua,read matched,traffic,Connect test clients and verify actual filtering and client counters
+clients.remove_offline,lua,dispatch only,traffic,Connect test clients and verify actual filtering and client counters
+clients.set_cache_offline,lua,dispatch only,traffic,Connect test clients and verify actual filtering and client counters
+clients.set_info,lua,dispatch only,traffic,Connect test clients and verify actual filtering and client counters
+cloud.get_bind_url,lua,dispatch only,external,Use a disposable vendor account and verify binding lifecycle
+cloud.set_config,lua,dispatch only,external,Use a disposable vendor account and verify binding lifecycle
+cloud.unbind,lua,dispatch only,external,Use a disposable vendor account and verify binding lifecycle
+ddns.get_config,native-object,read matched,external,Verify provider update and resolution against a test hostname
+ddns.get_status,native-object,RPC error,external,Verify provider update and resolution against a test hostname
+ddns.set_config,native-object,RPC error,external,Verify provider update and resolution against a test hostname
+dns.get_config,lua,read matched,service,Verify DNS replies and rebind behavior with a test resolver
+dns.get_host,lua,read matched,service,Verify DNS replies and rebind behavior with a test resolver
+dns.get_info,lua,read matched,service,Verify DNS replies and rebind behavior with a test resolver
+dns.set_config,lua,write/readback,service,Verify DNS replies and rebind behavior with a test resolver
+dns.set_host,lua,unchanged readback,service,Verify DNS replies and rebind behavior with a test resolver
+dpi.check_dpi_upgrade,lua,dispatch only,external,Use controlled provider responses or an isolated service account
+dpi.check_lib_upgrade,lua,dispatch only,external,Use controlled provider responses or an isolated service account
+dpi.enable_dpi_base_service,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.get_apps,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.get_content_protection,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.get_dpi_config,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.get_dpi_stats,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.get_qos,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.get_subscribe_popup,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.mod_app_content_protection,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.set_content_protection,lua,HTTP 500,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.set_dpi_upgrade,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.set_ignore_subuscribe,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.set_lib_upgrade,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+dpi.set_qos,lua,unchanged readback,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+edgerouter.get_config,lua,read matched,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+edgerouter.get_status,lua,dispatch only,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+edgerouter.set_config,lua,write/readback,traffic,"Check actual route installation, traffic and rollback on an isolated LAN"
+fan.get_config,lua,read matched,board,Compare sensor readings and fan response under controlled temperature
+fan.get_status,lua,read matched,board,Compare sensor readings and fan response under controlled temperature
+fan.set_config,lua,HTTP 500,board,Compare sensor readings and fan response under controlled temperature
+firewall.add_acl_rule,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.add_port_forward,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.add_rule,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.delete_acl_rule,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.edit_acl_rule,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.get_acl_rule_list,lua,read matched,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.get_acl_zone_list,lua,read matched,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.get_dmz,lua,read matched,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.get_port_forward_list,lua,read matched,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.get_rule_list,lua,read matched,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.get_wan_access,lua,read matched,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.get_zone_list,lua,read matched,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.order_acl_rule,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.order_port_forward,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.remove_port_forward,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.remove_rule,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.set_dmz,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.set_port_forward,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.set_rule,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+firewall.set_wan_access,lua,unchanged readback,traffic,Confirm allowed and blocked connections from separate WAN and LAN clients
+flow_statistics.clear_statistics,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+flow_statistics.get_app_flow_statistics,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+flow_statistics.get_flow_statistics,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+flow_statistics.get_statistics_rule,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+flow_statistics.get_top_app_flow_statistics,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+flow_statistics.set_statistics_rule,lua,unchanged readback,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+igmp.get_config,lua,read matched,traffic,Verify real multicast group joins and forwarding across the switch
+igmp.set_config,lua,unchanged readback,traffic,Verify real multicast group joins and forwarding across the switch
+ipv6.get_ipv6,lua,read matched,traffic,"Verify prefix delegation, neighbor discovery and client routing"
+ipv6.set_ipv6,lua,HTTP 500,traffic,"Verify prefix delegation, neighbor discovery and client routing"
+kmwan.get_config,lua,read matched,traffic,Disconnect a WAN link and verify route failover and recovery
+kmwan.get_sensitivity,lua,read matched,traffic,Disconnect a WAN link and verify route failover and recovery
+kmwan.get_status,lua,read matched,traffic,Disconnect a WAN link and verify route failover and recovery
+kmwan.set_config,lua,dispatch only,traffic,Disconnect a WAN link and verify route failover and recovery
+kmwan.set_interface,lua,dispatch only,traffic,Disconnect a WAN link and verify route failover and recovery
+kmwan.set_sensitivity,lua,unchanged readback,traffic,Disconnect a WAN link and verify route failover and recovery
+lan.add_static_bind,lua,unchanged readback,traffic,Check DHCP reservation with a client renew and reconnect
+lan.get_config_list,lua,dispatch only,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+lan.get_static_bind_list,lua,read matched,traffic,Check DHCP reservation with a client renew and reconnect
+lan.get_wan_info,lua,read matched,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+lan.remove_static_bind,lua,unchanged readback,traffic,Check DHCP reservation with a client renew and reconnect
+lan.set_config,lua,dispatch only,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+lan.set_static_bind,lua,unchanged readback,traffic,Check DHCP reservation with a client renew and reconnect
+led.get_config,lua,read matched,board,Observe physical LED state and behavior across restart
+led.set_config,lua,HTTP 500,board,Observe physical LED state and behavior across restart
+local-access.get_config,lua,read matched,service,Check panel listeners and access settings from a separate client
+local-access.set_config,lua,dispatch only,service,VM candidate explicitly denied; a brokered setting change and physical service effect remain unverified
+logread.export_logs,lua,dispatch only,service,Verify service logs and rotation with generated test events
+logread.get_config,unresolved,dispatch only,service,Verify service logs and rotation with generated test events
+logread.get_crash_log,lua,dispatch only,service,Verify service logs and rotation with generated test events
+logread.get_esim_log,lua,dispatch only,peripheral,Confirm modem and eSIM support with a lab device
+logread.get_kernel_log,lua,dispatch only,service,Verify service logs and rotation with generated test events
+logread.get_module_name,lua,read matched,service,Verify service logs and rotation with generated test events
+logread.get_nginx_log,lua,read matched,service,Verify service logs and rotation with generated test events
+logread.get_system_log,lua,dispatch only,service,Verify service logs and rotation with generated test events
+logread.remove_crash_log,lua,dispatch only,service,Verify service logs and rotation with generated test events
+logread.set_config,unresolved,dispatch only,service,Verify service logs and rotation with generated test events
+lpm.get_status,unresolved,dispatch only,model,Confirm power management support for this board and image
+luci.get_status,lua,read matched,service,Check installed-state and concurrent-installer behavior on the physical GL.iNet panel
+luci.install_luci,lua,dispatch only,service,VM candidate denied with unchanged CGI and uHTTPd config; verify physical main-panel denial and closed LuCI ports
+luci.uninstall_luci,lua,dispatch only,service,VM candidate denied with unchanged CGI and uHTTPd config; verify physical main-panel denial and closed LuCI ports
+mesh.get_lan_status,unresolved,dispatch only,model,Confirm model support before testing with a second mesh node
+modem.disconnect,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_cell_tower,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_debug_msg,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_modem_current_interface,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_operator_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_profile_list,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_sim_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_slot_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_slot_failover_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_sms_list,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.get_traffic_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.remove_profile,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.remove_sms,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.scan_cell_tower,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.scan_operator_list,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.send_at_command,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.send_sms,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_apn_db_update,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_cell_tower,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_connect,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_operator_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_profile,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_sim_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_sim_pin_code,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_slot_failover_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_sms,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+modem.set_traffic_config,native-object,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+mptun.clean_kicked_out_status,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.get_config,lua,read matched,external,Use a test account and peer to validate tunnel service and traffic
+mptun.get_started,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.get_token,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.pause_connect,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.pause_service,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.raw_request,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.reset,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.set_config,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.set_use_exit_node,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.start_connect,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mptun.start_service,lua,dispatch only,external,Use a test account and peer to validate tunnel service and traffic
+mvas.disconnect_slot_net,unresolved,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+mvas.get_connect_info,unresolved,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+mvas.set_connect_slot_net,unresolved,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+mvas.switch_sim_slot,unresolved,dispatch only,peripheral,"Confirm model support, then use a compatible modem and dedicated test SIM"
+netmode.get_mode,lua,read matched,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+netmode.set_mode,lua,dispatch only,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+network.check_wan_cable,lua,dispatch only,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+network.get_advance_config,lua,read matched,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+network.get_arp_list,lua,read matched,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+network.get_available_address_list,lua,HTTP 500,traffic,"Reproduce HTTP 500 locally, then compare addresses with active WAN links"
+network.get_ipv6_neigh_list,lua,read matched,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+network.get_netnat_config,lua,dispatch only,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+network.set_advance_config,lua,unchanged readback,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+network.set_netnat_config,lua,dispatch only,traffic,"Compare forwarding, address assignment and failover across real WAN and LAN ports"
+ovpn-client.add_group,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.check_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.clear_config_list,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.clear_user_pass,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.confirm_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.get_config_list,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.get_group_list,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.get_recommend_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.get_third_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.remove_group,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-client.set_group,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.add_user,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.export_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.generate_certificate,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.get_config,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.get_setting,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.get_user_list,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.remove_user,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.set_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn-server.set_setting,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+ovpn_client.set_config_name,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+parental-control.add_group,lua,unchanged readback,traffic,Connect test clients and verify actual filtering and client counters
+parental-control.get_app_list,lua,read matched,traffic,Connect test clients and verify actual filtering and client counters
+parental-control.get_config,lua,read matched,traffic,Connect test clients and verify actual filtering and client counters
+parental-control.remove_group,lua,unchanged readback,traffic,Connect test clients and verify actual filtering and client counters
+parental-control.set_config,lua,unchanged readback,traffic,Connect test clients and verify actual filtering and client counters
+parental-control.set_group,lua,unchanged readback,traffic,Connect test clients and verify actual filtering and client counters
+plugins.get_config,native-object,RPC error,service,Use an isolated package repository and disposable overlay
+plugins.get_list,native-object,RPC error,service,Use an isolated package repository and disposable overlay
+plugins.get_package_info,native-object,RPC error,service,Use an isolated package repository and disposable overlay
+plugins.get_repository_status,native-object,RPC error,service,Use an isolated package repository and disposable overlay
+plugins.install_package,native-object,dispatch only,service,Use an isolated package repository and disposable overlay
+plugins.remove_package,native-object,dispatch only,service,Use an isolated package repository and disposable overlay
+plugins.set_config,native-object,RPC error,service,Use an isolated package repository and disposable overlay
+plugins.update_repository,native-object,dispatch only,service,Use an isolated package repository and disposable overlay
+qos.remove_speed_limit_rule,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+qos.set_speed_limit_rule,lua,dispatch only,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+repeater.connect,lua,dispatch only,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.disconnect,lua,dispatch only,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.enter_bare_mode,lua,dispatch only,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.exit_bare_mode,lua,dispatch only,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.get_channel_prompt,lua,read matched,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.get_config,lua,read matched,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.get_saved_ap_list,lua,read matched,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.remove_saved_ap,lua,dispatch only,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.scan,lua,dispatch only,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.set_channel_prompt,lua,unchanged readback,radio,"Use a second AP to test association, channel changes and reconnect"
+repeater.set_config,lua,unchanged readback,radio,"Use a second AP to test association, channel changes and reconnect"
+sms-forward.get_config,lua,dispatch only,peripheral,"Verify delivery with a compatible modem, test SIM and approved destination"
+sms-forward.set_email,lua,dispatch only,peripheral,"Verify delivery with a compatible modem, test SIM and approved destination"
+sms-forward.set_phone_number,lua,dispatch only,peripheral,"Verify delivery with a compatible modem, test SIM and approved destination"
+sqm.get_config,lua,read matched,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+sqm.set_config,lua,unchanged readback,traffic,"Replay controlled flows and compare counters, classification, limits and offload"
+srv_conn_check.server_connectivity_check,lua,dispatch only,external,Use a controlled reachable and unreachable endpoint
+switch-button.check_sync_status,lua,dispatch only,board,Check physical switch positions and assigned action
+switch-button.get_config,lua,read matched,board,Check physical switch positions and assigned action
+switch-button.get_funcs,lua,read matched,board,Check physical switch positions and assigned action
+switch-button.set_config,lua,unchanged readback,board,Check physical switch positions and assigned action
+system.get_info,lua,dispatch only,board,"Compare factory board identity, sensor and interface data"
+system.get_load,lua,dispatch only,board,"Measure actual CPU, memory and load under the same traffic"
+system.get_status,lua,dispatch only,board,"Compare factory board identity, sensor and interface data"
+system.get_timezone_config,lua,dispatch only,service,Verify device state and provisioning with factory services running
+system.get_usb_config,lua,read matched,peripheral,"Compare USB mode, enumeration and actual I/O with a lab device"
+system.get_usb_info,lua,read matched,peripheral,"Compare USB mode, enumeration and actual I/O with a lab device"
+system.reboot,lua,dispatch only,destructive,Separate approved spare-device test with recovery plan only
+system.reset_firmware,lua,dispatch only,destructive,Separate approved spare-device test with recovery plan only
+system.set_password,lua,dispatch only,service,Verify device state and provisioning with factory services running
+system.set_timezone_config,lua,dispatch only,service,Verify device state and provisioning with factory services running
+system.set_usb_config,lua,unchanged readback,peripheral,"Compare USB mode, enumeration and actual I/O with a lab device"
+tailscale.get_auth_url,lua,dispatch only,external,Use an isolated test network and service daemon to verify connectivity
+tailscale.get_config,lua,read matched,external,Use an isolated test network and service daemon to verify connectivity
+tailscale.get_exit_node_list,lua,read matched,external,Use an isolated test network and service daemon to verify connectivity
+tailscale.get_status,lua,read matched,external,Use an isolated test network and service daemon to verify connectivity
+tailscale.logout,lua,dispatch only,external,Use an isolated test network and service daemon to verify connectivity
+tailscale.set_config,lua,HTTP 500,external,Use an isolated test network and service daemon to verify connectivity
+tethering.disconnect,lua,dispatch only,peripheral,"Attach a test phone and verify link state, addressing and disconnect"
+tethering.get_config,lua,read matched,peripheral,"Attach a test phone and verify link state, addressing and disconnect"
+tethering.get_status,lua,dispatch only,peripheral,"Attach a test phone and verify link state, addressing and disconnect"
+tethering.set_connect,lua,dispatch only,peripheral,"Attach a test phone and verify link state, addressing and disconnect"
+timer.get_led,lua,read matched,board,Compare saved schedule and actual device action at the scheduled time
+timer.get_reboot,lua,read matched,board,Compare saved schedule and actual device action at the scheduled time
+timer.get_screen,lua,read matched,model,Confirm this hardware feature exists on GL-MT3000 before scheduling
+timer.get_wifi,lua,dispatch only,board,Compare saved schedule and actual device action at the scheduled time
+timer.set_led,lua,unchanged readback,board,"Check scheduled action against actual clock, reboot, radio or LED"
+timer.set_reboot,lua,unchanged readback,board,"Check scheduled action against actual clock, reboot, radio or LED"
+timer.set_screen,lua,unchanged readback,model,Confirm this hardware feature exists on GL-MT3000 before scheduling
+timer.set_wifi,lua,dispatch only,board,"Check scheduled action against actual clock, reboot, radio or LED"
+tor.get_config,lua,read matched,external,Use an isolated test network and service daemon to verify connectivity
+tor.get_status,lua,read matched,external,Use an isolated test network and service daemon to verify connectivity
+tor.set_config,lua,HTTP 500,external,Use an isolated test network and service daemon to verify connectivity
+ui.get_menu_list,lua,read matched,service,Exercise menu visibility and language persistence in a browser
+ui.get_remote_langs,lua,dispatch only,external,Use controlled provider responses or an isolated service account
+ui.set_inited_internet,lua,dispatch only,service,Exercise menu visibility and language persistence in a browser
+ui.set_lang,lua,write/readback,service,Exercise menu visibility and language persistence in a browser
+ui.update_langs,lua,dispatch only,external,Use controlled provider responses or an isolated service account
+upgrade.check_cellular_local,lua,dispatch only,peripheral,"Confirm compatible modem and updater support, no flash in this run"
+upgrade.check_cellular_online,lua,dispatch only,peripheral,"Confirm compatible modem and updater support, no flash in this run"
+upgrade.check_firmware_local,native-object,dispatch only,service,Use metadata fixtures and signed disposable staging only
+upgrade.check_firmware_online,lua,dispatch only,external,Validate metadata with a controlled update service
+upgrade.get_cellular_upgrade_status,lua,read matched,peripheral,"Confirm compatible modem and updater support, no flash in this run"
+upgrade.get_config,lua,read matched,service,Use metadata fixtures and signed disposable staging only
+upgrade.get_online_upgrade_status,lua,read matched,external,Validate metadata with a controlled update service
+upgrade.reset_cellular_upgrade_status,lua,dispatch only,peripheral,"Confirm compatible modem and updater support, no flash in this run"
+upgrade.set_config,lua,write/readback,service,Use metadata fixtures and signed disposable staging only
+upgrade.upgrade_local,lua,dispatch only,destructive,Separate approved spare-device test with recovery plan only
+upgrade.upgrade_online,lua,dispatch only,destructive,Separate approved spare-device test with recovery plan only
+upgrade.upgrade_online_cancel,lua,dispatch only,external,Validate metadata with a controlled update service
+vpn-client.add_tunnel,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+vpn-client.get_tunnel,lua,read matched,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+vpn-client.get_vpn_using_status,lua,read matched,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+vpn-client.set_single_mac,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+vpn-client.set_tap_s2s,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+vpn-client.set_tunnel,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+vpn-client.stop,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.add_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.add_group,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.check_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.clear_config_list,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.clear_user_pass,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.confirm_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.get_config_list,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.get_group_list,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.remove_group,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.set_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-client.set_group,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.add_peer,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.generate_key,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.generate_peer,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.generate_publickey,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.get_config,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.get_peer_list,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.get_setting,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.remove_peer,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.set_config,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.set_peer,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.set_setting,native-object,RPC error,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.start,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg-server.stop,native-object,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg_client.create_provider_account,lua,dispatch only,external,Use controlled provider responses or an isolated service account
+wg_client.gen_key,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg_client.get_max_client,lua,dispatch only,peer,"Exercise tunnel setup, routing, teardown and reconnection with lab peers"
+wg_client.get_provider_user_info,lua,dispatch only,external,Use controlled provider responses or an isolated service account
+wg_client.update_provider_config,lua,dispatch only,external,Use controlled provider responses or an isolated service account
+wifi.get_config,lua,dispatch only,radio,"Check radio capabilities, channels and association with a real client"
+wifi.get_environment_config,lua,read matched,radio,"Check radio capabilities, channels and association with a real client"
+wifi.get_mlo_config,lua,dispatch only,model,Confirm this hardware feature exists on GL-MT3000 before scheduling
+wifi.get_status,lua,dispatch only,radio,"Check radio capabilities, channels and association with a real client"
+wifi.set_config,lua,dispatch only,radio,"Check radio capabilities, channels and association with a real client"
+wifi.set_environment_config,lua,dispatch only,radio,"Check radio capabilities, channels and association with a real client"
+wifi.set_mlo_config,lua,dispatch only,model,Confirm this hardware feature exists on GL-MT3000 before scheduling
+wifi.set_txpower,lua,dispatch only,radio,"Check radio capabilities, channels and association with a real client"
+zerotier.get_config,lua,read matched,external,Use an isolated test network and service daemon to verify connectivity
+zerotier.get_status,lua,HTTP 500,external,Use an isolated test network and service daemon to verify connectivity
+zerotier.set_config,lua,dispatch only,external,Use an isolated test network and service daemon to verify connectivity

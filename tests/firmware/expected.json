@@ -1,0 +1,474 @@
+{
+  "adguardhome.get_config": {
+    "dns_enabled": false,
+    "enabled": false
+  },
+  "black_white_list.get_config": {
+    "mode": "black"
+  },
+  "clients.get_status": {
+    "cable_total": 0,
+    "wireless_total": 0
+  },
+  "dns.get_host": {
+    "content": "127.0.0.1 localhost\n\n::1     localhost ip6-localhost ip6-loopback\nff02::1 ip6-allnodes\nff02::2 ip6-allrouters\n"
+  },
+  "dns.get_info": {
+    "sha256": "f6a5fee68d845d128147e74c66e792244c9875df08a8b8d0b620576a48e442ac"
+  },
+  "dpi.get_apps": {
+    "sha256": "c517638e1971442ca1c92e5e5943b5b61b7d8076896d2309817d50c10da3bce0"
+  },
+  "dpi.get_content_protection": {
+    "app_list": [],
+    "category_list": [
+      "gambling",
+      "adult",
+      "malware"
+    ],
+    "enable": false
+  },
+  "dpi.get_dpi_config": {
+    "lib_update_auto": false,
+    "lib_version": "20260226_01",
+    "ota_update_auto": false,
+    "ota_version": ""
+  },
+  "dpi.get_dpi_stats": {
+    "content_protection_all": 0,
+    "content_protection_day": 0,
+    "qos": 0,
+    "traffic_day": 0
+  },
+  "dpi.get_qos": {
+    "download": "",
+    "enable": false,
+    "high": [],
+    "low": [],
+    "middle": [
+      "meeting",
+      "education",
+      "work",
+      "webpage",
+      "game",
+      "social_entertainment",
+      "shopping",
+      "other"
+    ],
+    "mode": "1",
+    "upload": ""
+  },
+  "dpi.get_subscribe_popup": {
+    "enable": false
+  },
+  "edgerouter.get_config": {
+    "enable": false,
+    "ignore": true
+  },
+  "fan.get_config": {
+    "temperature": 75,
+    "warn_temperature": 75
+  },
+  "fan.get_status": {
+    "speed": 0,
+    "status": false
+  },
+  "firewall.get_acl_rule_list": [],
+  "firewall.get_acl_zone_list": {
+    "externals": [
+      "lan",
+      "wan"
+    ],
+    "internals": [
+      "lan",
+      "wan"
+    ]
+  },
+  "firewall.get_dmz": {
+    "enabled": false
+  },
+  "firewall.get_port_forward_list": {
+    "res": []
+  },
+  "firewall.get_rule_list": {
+    "res": []
+  },
+  "firewall.get_wan_access": {
+    "enable_https": false,
+    "enable_ping": false,
+    "enable_ssh": false,
+    "enable_whitelist": false,
+    "whitelist": []
+  },
+  "firewall.get_zone_list": {
+    "externals": [
+      "lan",
+      "wan"
+    ],
+    "internals": [
+      "lan",
+      "wan"
+    ]
+  },
+  "flow_statistics.get_flow_statistics": [],
+  "flow_statistics.get_statistics_rule": {
+    "enable": false,
+    "time": "day",
+    "type": "app"
+  },
+  "igmp.get_config": {
+    "enable": false,
+    "version": 3
+  },
+  "ipv6.get_ipv6": {
+    "enable": false,
+    "lan_dns_mode": true,
+    "lan_mode": "nat6"
+  },
+  "kmwan.get_config": {
+    "interfaces": [
+      {
+        "enable_check": true,
+        "enable_ssl": false,
+        "interface": "wan",
+        "metric": 10,
+        "track_ipv4": [
+          "1.1.1.1",
+          "8.8.8.8",
+          "208.67.222.222",
+          "208.67.220.220"
+        ],
+        "track_ipv6": [
+          "2001:4860:4860::8844",
+          "2400:3200:baba::1",
+          "2606:4700:4700::1001",
+          "2620:0:ccd::2"
+        ],
+        "track_method": 0,
+        "track_mode": 1,
+        "track_proto": 0,
+        "weight": 1
+      },
+      {
+        "enable_check": true,
+        "enable_ssl": false,
+        "interface": "wwan",
+        "metric": 20,
+        "track_ipv4": [
+          "1.1.1.1",
+          "8.8.8.8",
+          "208.67.222.222",
+          "208.67.220.220"
+        ],
+        "track_ipv6": [
+          "2001:4860:4860::8844",
+          "2400:3200:baba::1",
+          "2606:4700:4700::1001",
+          "2620:0:ccd::2"
+        ],
+        "track_method": 0,
+        "track_mode": 1,
+        "track_proto": 0,
+        "weight": 1
+      },
+      {
+        "enable_check": true,
+        "enable_ssl": false,
+        "interface": "tethering",
+        "metric": 30,
+        "track_ipv4": [
+          "1.1.1.1",
+          "8.8.8.8",
+          "208.67.222.222",
+          "208.67.220.220"
+        ],
+        "track_ipv6": [
+          "2001:4860:4860::8844",
+          "2400:3200:baba::1",
+          "2606:4700:4700::1001",
+          "2620:0:ccd::2"
+        ],
+        "track_method": 0,
+        "track_mode": 1,
+        "track_proto": 0,
+        "weight": 1
+      }
+    ],
+    "mode": 0
+  },
+  "kmwan.get_sensitivity": {
+    "sensitivity": {
+      "level": "medium",
+      "val": 3
+    }
+  },
+  "kmwan.get_status": {
+    "interfaces": [
+      {
+        "interface": "wan",
+        "status_v4": 1,
+        "status_v6": 1
+      },
+      {
+        "interface": "wwan",
+        "status_v4": 1,
+        "status_v6": 1
+      },
+      {
+        "interface": "tethering",
+        "status_v4": 1,
+        "status_v6": 1
+      }
+    ]
+  },
+  "lan.get_static_bind_list": {
+    "static_bind_list": []
+  },
+  "lan.get_wan_info": {
+    "wan_info": []
+  },
+  "led.get_config": {
+    "led_enable": true
+  },
+  "local-access.get_config": {
+    "http_port": 80,
+    "https_port": 443,
+    "luci_http_port": 80,
+    "luci_https_port": 443,
+    "luci_redirect_https": false,
+    "redirect_https": false,
+    "session_timeout": 300,
+    "ssh_enabled": true,
+    "ssh_port": 22
+  },
+  "logread.get_module_name": {
+    "modules": [
+      "ipv6",
+      "modem",
+      "ddns",
+      "tethering",
+      "vpn"
+    ]
+  },
+  "luci.get_status": {
+    "status": 2
+  },
+  "mptun.get_config": {
+    "interfaces": [
+      {
+        "enable": true,
+        "name": "wan"
+      },
+      {
+        "enable": true,
+        "name": "secondwan"
+      },
+      {
+        "enable": true,
+        "name": "wwan"
+      },
+      {
+        "enable": true,
+        "name": "tethering"
+      },
+      {
+        "enable": true,
+        "name": "modem_0000_4"
+      }
+    ]
+  },
+  "netmode.get_mode": {
+    "mode": "router"
+  },
+  "network.get_advance_config": {
+    "nat_enable": 0,
+    "sip_enable": 0
+  },
+  "network.get_arp_list": {
+    "entries": []
+  },
+  "network.get_available_address_list": {
+    "domain": [],
+    "pub_ip": [],
+    "wan_ip": []
+  },
+  "network.get_ipv6_neigh_list": [],
+  "parental-control.get_app_list": {
+    "sha256": "f37b8b7dab74300a529d13773dbebf49cfb003106c186a69f2008b2d3d320173"
+  },
+  "parental-control.get_config": {
+    "enable": false,
+    "groups": [],
+    "init": true
+  },
+  "repeater.get_channel_prompt": {
+    "chan_prompt_en": true,
+    "popup_prompt_en": true
+  },
+  "repeater.get_config": {
+    "auto": true,
+    "dfs_support": false,
+    "smart_reconnect": false
+  },
+  "repeater.get_saved_ap_list": {
+    "res": []
+  },
+  "sqm.get_config": {
+    "download": 85,
+    "enable": false,
+    "qdisc": "cake",
+    "upload": 10
+  },
+  "switch-button.get_config": {
+    "func": "none"
+  },
+  "switch-button.get_funcs": {
+    "funcs": [
+      {
+        "func": "adguardhome"
+      },
+      {
+        "func": "led"
+      },
+      {
+        "func": "repeater"
+      },
+      {
+        "func": "tor"
+      }
+    ]
+  },
+  "system.get_usb_config": {
+    "protocol": "usb3.0"
+  },
+  "system.get_usb_info": [
+    {
+      "label": "USB 2.0",
+      "value": "usb2.0"
+    },
+    {
+      "label": "USB 3.0",
+      "value": "usb3.0"
+    }
+  ],
+  "tailscale.get_config": {
+    "enabled": false,
+    "lan_enabled": false,
+    "masq": false,
+    "run_exit_node": false,
+    "wan_enabled": false
+  },
+  "tailscale.get_exit_node_list": [],
+  "tailscale.get_status": {
+    "dns": []
+  },
+  "tethering.get_config": [],
+  "timer.get_led": {
+    "enable": false,
+    "turnoff_hour": "22",
+    "turnoff_min": "00",
+    "turnon_hour": "07",
+    "turnon_min": "00",
+    "week": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "timer.get_reboot": {
+    "enable": false,
+    "hour": "03",
+    "min": "00",
+    "week": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "timer.get_screen": {
+    "enable": false,
+    "turnoff_hour": "22",
+    "turnoff_min": "00",
+    "turnon_hour": "07",
+    "turnon_min": "00",
+    "week": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "tor.get_config": {
+    "countries": [],
+    "enable": false,
+    "manual": false
+  },
+  "tor.get_status": [],
+  "ui.get_lang": {
+    "list": [
+      {
+        "id": 16,
+        "label": "Deutsch",
+        "value": "de"
+      },
+      {
+        "id": 1,
+        "label": "English",
+        "value": "en"
+      },
+      {
+        "id": 20,
+        "label": "Espa\u00f1ol",
+        "value": "es"
+      },
+      {
+        "id": 34,
+        "label": "Italiano",
+        "value": "it"
+      },
+      {
+        "id": 82,
+        "label": "\u65e5\u672c\u8a9e",
+        "value": "ja"
+      },
+      {
+        "id": 2,
+        "label": "\u7b80\u4f53\u4e2d\u6587",
+        "value": "zh-cn"
+      },
+      {
+        "id": 3,
+        "label": "\u7e41\u9ad4\u4e2d\u6587",
+        "value": "zh-tw"
+      }
+    ]
+  },
+  "ui.get_menu_list": {
+    "sha256": "73e448a4fc0535317d9f8444211e37c6a199860772ff9b345a6143e0f9c92871"
+  },
+  "upgrade.get_config": {
+    "prompt": true,
+    "upgrade_enable": true
+  },
+  "vpn-client.get_vpn_using_status": [],
+  "wifi.get_environment_config": {
+    "use_environment": 0
+  },
+  "zerotier.get_config": {
+    "enabled": false,
+    "lan_enabled": false,
+    "wan_enabled": false
+  },
+  "zerotier.get_status": []
+}

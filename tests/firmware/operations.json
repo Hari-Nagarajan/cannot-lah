@@ -1,0 +1,590 @@
+{
+  "ddns.get_config": {
+    "args": {}
+  },
+  "ddns.get_status": {
+    "args": {}
+  },
+  "ovpn-client.get_config_list": {
+    "args": {
+      "group_id": 24621
+    }
+  },
+  "ovpn-client.get_group_list": {
+    "args": {}
+  },
+  "ovpn-server.get_config": {
+    "args": {}
+  },
+  "ovpn-server.get_setting": {
+    "args": {}
+  },
+  "ovpn-server.get_user_list": {
+    "args": {}
+  },
+  "plugins.get_config": {
+    "args": {}
+  },
+  "plugins.get_list": {
+    "args": {}
+  },
+  "plugins.get_package_info": {
+    "args": {
+      "name": "busybox",
+      "package": "busybox"
+    }
+  },
+  "plugins.get_repository_status": {
+    "args": {}
+  },
+  "wg-client.get_config_list": {
+    "args": {
+      "group_id": 4621
+    }
+  },
+  "wg-client.get_group_list": {
+    "args": {}
+  },
+  "wg-server.get_config": {
+    "args": {}
+  },
+  "wg-server.get_setting": {
+    "args": {}
+  },
+  "wg-server.get_peer_list": {
+    "args": {}
+  },
+  "dns.get_config": {
+    "args": {}
+  },
+  "clients.get_list": {
+    "args": {}
+  },
+  "flow_statistics.get_app_flow_statistics": {
+    "args": {}
+  },
+  "flow_statistics.get_top_app_flow_statistics": {
+    "args": {}
+  },
+  "logread.get_nginx_log": {
+    "args": {}
+  },
+  "upgrade.get_online_upgrade_status": {
+    "args": {}
+  },
+  "upgrade.get_cellular_upgrade_status": {
+    "args": {}
+  },
+  "vpn-client.get_tunnel": {
+    "args": {}
+  },
+  "led.set_config": {
+    "args": {
+      "led_enable": false
+    },
+    "readback": "led.get_config"
+  },
+  "fan.set_config": {
+    "args": {
+      "temperature": 70,
+      "warn_temperature": 80
+    },
+    "readback": "fan.get_config"
+  },
+  "switch-button.set_config": {
+    "args": {
+      "func": "led"
+    },
+    "readback": "switch-button.get_config"
+  },
+  "igmp.set_config": {
+    "args": {
+      "enable": true,
+      "version": 2
+    },
+    "readback": "igmp.get_config"
+  },
+  "sqm.set_config": {
+    "args": {
+      "enable": false,
+      "upload": 42,
+      "download": 55,
+      "qdisc": "cake"
+    },
+    "readback": "sqm.get_config"
+  },
+  "repeater.set_channel_prompt": {
+    "args": {
+      "chan_prompt_en": false,
+      "popup_prompt_en": false
+    },
+    "readback": "repeater.get_channel_prompt"
+  },
+  "repeater.set_config": {
+    "args": {
+      "auto": false,
+      "smart_reconnect": false
+    },
+    "readback": "repeater.get_config"
+  },
+  "upgrade.set_config": {
+    "args": {
+      "prompt": false,
+      "upgrade_enable": false
+    },
+    "readback": "upgrade.get_config"
+  },
+  "system.set_usb_config": {
+    "args": {
+      "protocol": "usb2.0"
+    },
+    "readback": "system.get_usb_config"
+  },
+  "network.set_advance_config": {
+    "args": {
+      "nat_enable": 1,
+      "sip_enable": 1
+    },
+    "readback": "network.get_advance_config"
+  },
+  "flow_statistics.set_statistics_rule": {
+    "args": {
+      "enable": false,
+      "time": "week",
+      "type": 1
+    },
+    "readback": "flow_statistics.get_statistics_rule"
+  },
+  "parental-control.set_config": {
+    "args": {
+      "enable": true
+    },
+    "readback": "parental-control.get_config"
+  },
+  "adguardhome.set_config": {
+    "args": {
+      "enabled": false,
+      "dns_enabled": true
+    },
+    "readback": "adguardhome.get_config"
+  },
+  "firewall.set_wan_access": {
+    "args": {
+      "enable_https": false,
+      "enable_ping": true,
+      "enable_ssh": false,
+      "enable_whitelist": false,
+      "whitelist": []
+    },
+    "readback": "firewall.get_wan_access"
+  },
+  "dns.set_host": {
+    "args": {
+      "content": "127.0.0.1 localhost\n192.0.2.1 lab.invalid\n"
+    },
+    "readback": "dns.get_host"
+  },
+  "ipv6.set_ipv6": {
+    "args": {
+      "enable": true,
+      "lan_mode": "nat6",
+      "lan_dns_mode": true
+    },
+    "readback": "ipv6.get_ipv6"
+  },
+  "ovpn-server.set_setting": {
+    "args": {
+      "local_access": true,
+      "masq": false
+    },
+    "readback": "ovpn-server.get_setting"
+  },
+  "wg-server.set_setting": {
+    "args": {
+      "local_access": true,
+      "masq": false,
+      "client_to_client": true
+    },
+    "readback": "wg-server.get_setting"
+  },
+  "kmwan.set_sensitivity": {
+    "args": {
+      "sensitivity": {
+        "level": "high",
+        "val": 1
+      }
+    },
+    "readback": "kmwan.get_sensitivity"
+  },
+  "black_white_list.set_config": {
+    "args": {
+      "mode": "white",
+      "mac": [
+        "02:11:22:33:44:55"
+      ]
+    },
+    "readback": "black_white_list.get_config"
+  },
+  "dpi.set_qos": {
+    "args": {
+      "enable": false,
+      "upload": "23",
+      "download": "42",
+      "mode": "1",
+      "high": [
+        "game"
+      ],
+      "low": [],
+      "middle": []
+    },
+    "readback": "dpi.get_qos"
+  },
+  "dpi.set_content_protection": {
+    "args": {
+      "enable": true,
+      "app_list": [],
+      "category_list": [
+        "malware"
+      ]
+    },
+    "readback": "dpi.get_content_protection"
+  },
+  "timer.set_led": {
+    "args": {
+      "enable": true,
+      "turnoff_hour": "22",
+      "turnoff_min": "15",
+      "turnon_hour": "07",
+      "turnon_min": "00",
+      "week": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "readback": "timer.get_led"
+  },
+  "timer.set_screen": {
+    "args": {
+      "enable": true,
+      "turnoff_hour": "22",
+      "turnoff_min": "15",
+      "turnon_hour": "07",
+      "turnon_min": "00",
+      "week": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "readback": "timer.get_screen"
+  },
+  "timer.set_reboot": {
+    "args": {
+      "enable": true,
+      "hour": "03",
+      "min": "15",
+      "week": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "readback": "timer.get_reboot"
+  },
+  "tor.set_config": {
+    "args": {
+      "enable": false,
+      "manual": true,
+      "countries": [
+        "de"
+      ]
+    },
+    "readback": "tor.get_config"
+  },
+  "tailscale.set_config": {
+    "args": {
+      "enabled": false,
+      "wan_enabled": true,
+      "lan_enabled": true,
+      "masq": true
+    },
+    "readback": "tailscale.get_config"
+  },
+  "lan.set_static_bind": {
+    "args": {
+      "mac": "02:11:22:33:44:22",
+      "ip": "192.168.8.23",
+      "name": "Changed",
+      "old_mac": "02:11:22:33:44:22"
+    },
+    "readback": "lan.get_static_bind_list"
+  },
+  "lan.remove_static_bind": {
+    "args": {
+      "mode": 0,
+      "mac": "02:11:22:33:44:22"
+    },
+    "readback": "lan.get_static_bind_list"
+  },
+  "lan.add_static_bind": {
+    "args": {
+      "mac": "02:11:22:33:44:55",
+      "ip": "192.168.8.45",
+      "name": "lab"
+    },
+    "readback": "lan.get_static_bind_list"
+  },
+  "firewall.set_rule": {
+    "args": {
+      "id": "lab",
+      "name": "Changed",
+      "src": "wan",
+      "dest": "lan",
+      "dest_ip": "192.168.8.24",
+      "dest_port": "8082",
+      "proto": "tcp",
+      "enabled": true,
+      "target": "REJECT"
+    },
+    "readback": "firewall.get_rule_list"
+  },
+  "firewall.remove_rule": {
+    "args": {
+      "id": "lab"
+    },
+    "readback": "firewall.get_rule_list"
+  },
+  "firewall.add_rule": {
+    "args": {
+      "name": "Test",
+      "src": "wan",
+      "dest": "lan",
+      "dest_ip": "192.168.8.44",
+      "dest_port": "8081",
+      "proto": "tcp",
+      "enabled": true,
+      "target": "REJECT"
+    },
+    "readback": "firewall.get_rule_list"
+  },
+  "ovpn-client.set_group": {
+    "args": {
+      "group_id": 24621,
+      "group_name": "Changed"
+    },
+    "readback": "ovpn-client.get_group_list"
+  },
+  "ovpn-client.remove_group": {
+    "args": {
+      "group_id": 24621
+    },
+    "readback": "ovpn-client.get_group_list"
+  },
+  "ovpn-client.add_group": {
+    "args": {
+      "group_name": "Lab"
+    },
+    "readback": "ovpn-client.get_group_list"
+  },
+  "wg-client.set_group": {
+    "args": {
+      "group_id": 4621,
+      "group_name": "Changed"
+    },
+    "readback": "wg-client.get_group_list"
+  },
+  "wg-client.remove_group": {
+    "args": {
+      "group_id": 4621
+    },
+    "readback": "wg-client.get_group_list"
+  },
+  "wg-client.add_group": {
+    "args": {
+      "group_name": "Lab"
+    },
+    "readback": "wg-client.get_group_list"
+  },
+  "plugins.set_config": {
+    "args": {
+      "source": [
+        {
+          "name": "lab",
+          "system": false,
+          "url": "http://packages.invalid/testing"
+        }
+      ]
+    },
+    "readback": "plugins.get_config"
+  },
+  "ddns.set_config": {
+    "args": {
+      "enable_ddns": true
+    },
+    "readback": "ddns.get_config"
+  },
+  "firewall.order_acl_rule": {
+    "args": {
+      "id_list": [
+        "beta",
+        "alpha"
+      ]
+    },
+    "readback": "firewall.get_acl_rule_list"
+  },
+  "firewall.edit_acl_rule": {
+    "args": {
+      "name": "Edited",
+      "proto": "tcp",
+      "family": "ipv4",
+      "dest": "wan",
+      "dest_ip": [
+        "192.0.2.1"
+      ],
+      "dest_port": "80",
+      "src": "lan",
+      "src_ip": [
+        "192.168.8.45"
+      ],
+      "src_port": "",
+      "enabled": true,
+      "target": "REJECT",
+      "id": "alpha"
+    },
+    "readback": "firewall.get_acl_rule_list"
+  },
+  "firewall.delete_acl_rule": {
+    "args": {
+      "id": "beta"
+    },
+    "readback": "firewall.get_acl_rule_list"
+  },
+  "firewall.add_acl_rule": {
+    "args": {
+      "name": "Temporary",
+      "proto": "tcp",
+      "family": "ipv4",
+      "dest": "wan",
+      "dest_ip": [
+        "192.0.2.1"
+      ],
+      "dest_port": "80",
+      "src": "lan",
+      "src_ip": [
+        "192.168.8.45"
+      ],
+      "src_port": "",
+      "enabled": true,
+      "target": "REJECT"
+    },
+    "readback": "firewall.get_acl_rule_list"
+  },
+  "parental-control.set_group": {
+    "args": {
+      "name": "Edited",
+      "macs": [
+        "02:11:22:33:44:55"
+      ],
+      "schedules_enabled": false,
+      "schedules_days": "everyday",
+      "schedules": [],
+      "apps": [],
+      "blacklist": [],
+      "category": [
+        "gambling"
+      ],
+      "enable": true,
+      "enabled": true,
+      "id": "group1234567"
+    },
+    "readback": "parental-control.get_config"
+  },
+  "parental-control.remove_group": {
+    "args": {
+      "id": "group1234567"
+    },
+    "readback": "parental-control.get_config"
+  },
+  "parental-control.add_group": {
+    "args": {
+      "name": "Test",
+      "macs": [
+        "02:11:22:33:44:55"
+      ],
+      "schedules_enabled": false,
+      "schedules_days": "everyday",
+      "schedules": [],
+      "apps": [],
+      "blacklist": [],
+      "category": [
+        "gambling"
+      ],
+      "enable": true,
+      "enabled": true
+    },
+    "readback": "parental-control.get_config"
+  },
+  "firewall.order_port_forward": {
+    "args": {
+      "id_list": [
+        "test",
+        "web"
+      ]
+    },
+    "readback": "firewall.get_port_forward_list"
+  },
+  "firewall.set_port_forward": {
+    "args": {
+      "name": "New",
+      "proto": "tcp",
+      "dest": "lan",
+      "src": "wan",
+      "dest_port": "80",
+      "src_dport": "8081",
+      "enabled": true,
+      "dest_ip": "192.168.8.45",
+      "id": "web"
+    },
+    "readback": "firewall.get_port_forward_list"
+  },
+  "firewall.remove_port_forward": {
+    "args": {
+      "id": "test"
+    },
+    "readback": "firewall.get_port_forward_list"
+  },
+  "firewall.add_port_forward": {
+    "args": {
+      "name": "Test",
+      "proto": "tcp",
+      "dest": "lan",
+      "src": "wan",
+      "dest_port": "80",
+      "src_dport": "8081",
+      "enabled": true,
+      "dest_ip": "192.168.8.45"
+    },
+    "readback": "firewall.get_port_forward_list"
+  },
+  "firewall.set_dmz": {
+    "args": {
+      "enabled": true,
+      "priority": true,
+      "dest_ip": "192.168.8.88"
+    },
+    "readback": "firewall.get_dmz"
+  }
+}
