@@ -1,0 +1,14 @@
+[
+  {
+    "file": "examples/firmware_panel.rs",
+    "line": 2,
+    "directive": "#[allow(dead_code)]",
+    "reason": "The isolated panel client imports only the login and RPC helpers from the shared panel module."
+  },
+  {
+    "file": "examples/firmware_live_reads.rs",
+    "line": 3,
+    "directive": "#[allow(dead_code)]",
+    "reason": "The read comparison uses a subset of the shared panel module."
+  }
+]
