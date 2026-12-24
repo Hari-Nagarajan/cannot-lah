@@ -1,0 +1,8 @@
+command,test,observation
+validate-events,cli_contract,Five fixture events accepted and invalid trailing data rejected
+replay,replay_never_overwrites,Second write leaves existing file unchanged
+validate-policy,frozen_inputs_match,Policy digest matches frozen value
+audit,normal_and_exception,Four expected events and one justified exception
+report,withheld_outcomes_are_distinct,Matches detailed audit after removing findings
+profile,candidate_is_deterministic_and_cannot_be_audited,Learn-mode candidate rejected by audit
+pilot-report,pilot_rejects_event_file_as_measurements,Event data rejected as measurements
