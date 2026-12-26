@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+tree=$(git write-tree)
+# Prefer the committed policy so a proposed change cannot relax its own review.
+policy_ref=HEAD
+if ! git cat-file -e HEAD:tools/commit_policy.py 2>/dev/null; then
+  policy_ref=$tree
+fi
+policy=$(git show "$policy_ref:tools/commit_policy.py")
+test -n "$policy"
+python3 -I -B -c "$policy" "$tree"
+# Run the committed comparison before executing any proposed verification code.
+if parent=$(git rev-parse --verify --quiet HEAD); then
+  if git cat-file -e "$parent:tools/regression.py" 2>/dev/null; then
+    guard=$(git show "$parent:tools/regression.py")
+  else
+    guard=$(git show "$tree:tools/regression.py")
+  fi
+  test -n "$guard"
+  python3 -I -B -c "$guard" "$parent" "$tree"
+fi
+driver=$(git show "$tree:tools/commit_check.py")
+test -n "$driver"
+exec python3 -I -B -c "$driver" "$tree"
