@@ -62,7 +62,7 @@ On the Beryl AX, a read of the time zone list averaged **3.929 ms on the factory
 and 3.960 ms on the confined panel**. That’s 31 microseconds more per request (0.8%)
 in one run of 100 reads per configuration. [See CPU, memory and test conditions](docs/testing.md#performance).
 
-[Quickstart](#quickstart) · [Impact coverage](docs/impact-coverage.md) · [Architecture](docs/architecture.md) · [Development](DEVELOPMENT.md)
+[Quickstart](#quickstart) · [Router demo](docs/demo.md) · [Impact coverage](docs/impact-coverage.md) · [Architecture](docs/architecture.md) · [Development](DEVELOPMENT.md)
 
 ## Quickstart
 
