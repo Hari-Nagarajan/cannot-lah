@@ -4,22 +4,17 @@ I ran the same command twice on a GL.iNet Beryl AX (GL-MT3000). Both times the
 web handler ran as root. **Without the filter, the command created a file. With
 the filter, Linux refused to start the program.** Both web requests completed.
 
-I picked this test because of [CVE-2023-29778](https://nvd.nist.gov/vuln/detail/CVE-2023-29778).
-On firmware 4.1.0 Release 2, someone who could reach the log viewer could run a
-command without logging in. I wanted to know what would happen if a bug gave
-an attacker the same opportunity inside a confined service.
-
-I used **factory firmware 4.9.0-op24** for the trials below. I tested the actions
-an attacker would need after exploiting a bug. I didn't replay the original
-exploits on older firmware.
+[CVE-2023-29778](https://nvd.nist.gov/vuln/detail/CVE-2023-29778) gave me the test case.
+On firmware 4.1.0 Release 2, the log viewer let unauthenticated callers run commands.
+On **4.9.0-op24**, I tested the launch itself with a harmless command.
 
 ## I changed one thing and checked the filesystem
 
-I started a temporary web server that only the router could reach. Its
-[test handler](../targets/gl-mt3000/web-impact.rs) had one job, to launch
-BusyBox and create an empty file in a private test directory. I checked that
-the file existed, removed it, then repeated the request with the seccomp filter
-enabled. Seccomp lets Linux reject specific system calls.
+I started a temporary web server on the router’s loopback interface. Its
+[test handler](../targets/gl-mt3000/web-impact.rs) tried to launch BusyBox
+to create an empty file in a private test directory. I checked that the file
+existed, removed it, then repeated the request with the seccomp filter enabled.
+Seccomp lets Linux reject specific system calls.
 
 ```mermaid
 flowchart TB
@@ -41,9 +36,8 @@ flowchart TB
 | Launch result | `outcome=executed` | `outcome=denied` |
 | File on disk | Present | Absent |
 
-The file gave me a second way to check the result. A successful HTTP response
-alone would have made both requests look the same. You can [run this comparison
-on a Beryl AX](../README.md#quickstart).
+The file showed which request actually launched BusyBox.
+[Run this comparison on a Beryl AX](../README.md#quickstart).
 
 ## Then I broke Show log
 
@@ -84,7 +78,7 @@ The same launch restriction matters for other command injection reports, includi
 [CVE-2023-50445](https://nvd.nist.gov/vuln/detail/CVE-2023-50445). It protects the
 worker even when the input that triggered the launch changes.
 
-## Where else could a compromised service cause damage?
+## What changed for LuCI, uploads and downloads?
 
 I compared the factory interfaces with the confined ones. For file transfers,
 I inspected how the factory handlers used request paths and tested the restrictions
@@ -95,9 +89,5 @@ on temporary copies of the routes.
 | [LuCI](https://nvd.nist.gov/vuln/detail/CVE-2026-11449) | The second admin panel listened on ports 8080 and 8443. | I disabled LuCI and rebooted. Both ports stayed closed to the LAN. The main panel still served authenticated cable and Wi-Fi settings. |
 | [Uploads](https://nvd.nist.gov/vuln/detail/CVE-2024-45263) | The root web worker wrote to the path supplied in the upload. | The panel accepted a signed firmware image. It rejected a forged session and a protected destination. Linux denied a direct program launch from the staging parser. |
 | [Downloads](https://nvd.nist.gov/vuln/detail/CVE-2025-25684) | The handler took a file path and an optional delete flag from the request. | I retrieved the approved 30-byte test file twice. Between reads, the handler rejected requests for the network configuration and for deletion. The bytes were unchanged. |
-
-The log viewer taught me the most. I could have made the empty page work again
-by letting the worker launch programs. Giving it one specific operation instead
-kept **Show log** useful and left the launch restriction in place.
 
 [Measured results](testing.md) · [Attacker model](architecture.md#attacker-model) · [Coverage by impact](impact-coverage.md)

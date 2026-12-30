@@ -133,7 +133,7 @@ If the cache is damaged, stop graph commands, move `target/cannotlah-dev/graph-v
 
 The first command lists suites and features. Add `--cases` to compile and list the Rust tests.
 Use one selection per run. Copy the full test name for `--case`. A selection that runs no tests fails.
-The DNS example checks which settings the broker accepts. It cannot show that a router resolves names.
+The DNS example checks which settings the broker accepts.
 
 | Suite | What it checks |
 | --- | --- |
@@ -144,7 +144,7 @@ The DNS example checks which settings the broker accepts. It cannot show that a 
 | mutations | Whether the tests detect selected faults in temporary copies |
 | verify | All four [host verification steps](#choose-a-check), including the ARM64 build |
 | firmware | Host tests and [isolated firmware comparisons](tests/firmware/README.md) on an Apple silicon Mac |
-| parity | Strict firmware comparison. Known differences and untested operations prevent a pass. |
+| parity | Strict firmware comparison |
 
 Use `./cannotlah-dev test run --suite firmware` after you set up the virtual machine.
 The runner saves the counts for this run in a temporary JSON file.
@@ -216,7 +216,6 @@ Run only one verification at a time in each project directory.
 The last two commands require a commit and a clean working directory.
 The release check opens the finished archive and checks the file list, executable permissions, checksums and report.
 The archive contains `cannotlah` for the host and ARM64 Linux, checksums and a test report.
-It does not include a router installer. The command does not sign or upload the archive.
 Check the commit identifier before you use an archive. Older archives can remain in the directory.
 
 Before publication, include reproducible build instructions, tested firmware, recovery steps and synthetic examples. Review the [license](LICENSE).
@@ -248,9 +247,8 @@ read digest policy < policies/examples/beryl-r1.sha256
 ./bin/cannotlah audit "$policy" "$digest" < tests/fixtures/offline-audit/withheld.jsonl
 ```
 
-For example, `withheld-3` is an **attempt** matching
-`resolver-management-config`. The reason is `forbidden_resource`. Its
-record supplies no proof of successful access.
+For example, `withheld-3` records an **attempt** to access `resolver-management-config`.
+The audit flags it as `forbidden_resource`. The outcome of the attempt is unknown.
 
 ### Review a candidate
 
@@ -303,7 +301,7 @@ The bus test also observes delayed network activity. The last three commands exp
 Each test checks the board, software build, local DNS, management service, routes, configuration and cleanup.
 The limit is 240 seconds. At least 16 MiB of memory must be available before and after each trial.
 The report contains hashes and selected results. Raw router output stays out of the report.
-Inspect the saved evidence before you report results. A device run does not run the firmware VM.
+Inspect the saved evidence before reporting results.
 
 ### Device evidence
 
@@ -316,9 +314,8 @@ attach its results to a review, use the run ID printed by the first command.
 ./cannotlah-dev task review ID --device-run RUN_ID --json
 ```
 
-Use the exact run ID. A health check cannot stand in for a worker trial. Review
-observations and restored state. If evidence is missing or fails, stop and report it.
-After collecting the evidence, proceed to independent review.
+Use the worker trial’s run ID. Review the observations and restored state before independent review.
+Stop and report any failed or missing checks.
 
 ## Shared device health contract
 
@@ -337,17 +334,15 @@ Missing observations are failures. Example synthetic restoration record:
 
 For committed changes use result `committed` and replace `original_state` with
 `commit_authorized`. Validate a local record using
-`python3 -B tools/recovery.py target/health.json`. A failed check requires
-stopping progression and following the operation's recovery runbook. The
-validator checks supplied observations. It does not gather them or trigger
-recovery. The [bounded worker tests](#test-the-beryl-ax) collect observations and call this validator.
-Other device scripts retain their own recovery checks.
+`python3 -B tools/recovery.py target/health.json`. If validation fails, stop and follow
+the operation’s recovery procedure. The [worker tests](#test-the-beryl-ax) collect
+observations and pass them to the validator.
 
-The finite model explores every trace from the initial state through six timer
-ticks. A modification follows watchdog readiness. Only a healthy, authorized
-trial may commit. All other paths must restore by expiry. This assumes a
-surviving timer, no concurrent writer or power failure and successful restoration
-in one tick. It checks a specification, not correspondence to the Rust watchdog.
+The recovery model checks every sequence through six timer ticks. Changes start
+after the watchdog is ready. Only a healthy, authorized trial can commit.
+All other paths must restore the original state by expiry. The model assumes
+a running timer, uninterrupted power, a single writer and restoration within
+one tick.
 
 ## How do I verify that the panel limits damage?
 
@@ -364,7 +359,6 @@ Use the [worker permissions](docs/architecture.md#worker-permissions) to select 
    Verify recovery and removal of temporary files.
 4. Report each remaining permission, known way around a restriction and gap in the tests.
 
-A version check, a trace of an action or a test program that restricts itself cannot establish protection for the service.
 See [what I tested on the router](docs/testing.md).
 
 ## How to measure monitoring costs

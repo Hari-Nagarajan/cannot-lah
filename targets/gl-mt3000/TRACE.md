@@ -31,8 +31,7 @@ Stop on an unexpected result. Interrupt with Ctrl-C. If SSH breaks, the
 router-side timeout bounds the test. After reconnecting, verify the test
 has exited and inspect /tmp/cannotlah-trace.* for interrupted cleanup.
 Remove only that run's trace-test file and empty directory. Do not disable
-other tracing or change perf permissions. Failure to load or attach is a
-qualification result. No firmware or kernel settings should be changed.
+other tracing or change perf permissions. Leave firmware and kernel settings unchanged.
 
 ## Setup and recovery
 
@@ -60,13 +59,11 @@ This standalone Rust diagnostic emits fixed eBPF instructions and uses the
 arm64 Linux syscall ABI directly. It checks the three field layouts before
 loading. This avoids needing kernel BTF or a resident loader on the router.
 The loader passes GPL as the program license string. Review kernel licensing
-before publication. This narrowly scoped test does not select a permanent
-backend or validate Aya.
+before publication.
 
-The waiting copy's initial exec precedes the exec attachment. Only its
-deliberate second exec is measured. The control fork tests the same parent
-filter after detach. The control child has a different PID, so unchanged
-exec and exit counts alone cannot independently prove detachment. The
-tracefs enable flags track tracefs recording, not eBPF link state. Each
-map holds only the latest sample and a count. No stream or throughput
-claims follow from this test.
+The probe attaches after the waiting copy starts, so it counts the second exec.
+The [controller](trace.rs) detaches the probes by closing their perf descriptors.
+The control fork checks the parent filter after detachment.
+
+Each map stores the latest sample and a count. Use the
+[repeated observation test](repeated-observation.md) to measure event loss.

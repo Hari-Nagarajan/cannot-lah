@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1120 714" width="1120" height="714" role="img" aria-labelledby="title desc">
 <title id="title">Can a log request start a shell?</title>
-<desc id="desc">A model of the command injection in CVE-2023-29778. The factory nginx worker can launch a shell as root. With CannotLah, the worker has limited privileges and seccomp blocks the launch.</desc>
+<desc id="desc">Command injection through a log request. The factory nginx worker can launch a shell as root. With CannotLah, the worker has limited privileges and seccomp blocks the launch.</desc>
 <style>
 text{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#485e6d}
 .mono{font:13px ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px}
@@ -86,7 +86,7 @@ SOFTWARE.
 <rect x="20" y="20" width="1080" height="633" rx="16" fill="#fdfefd" stroke="#d3dfe2"/>
 <path d="M20 66H1100" stroke="#d3dfe2"/>
 <text class="mono" x="46" y="48">FIG 01  /  GL-MT3000</text>
-<text class="mono" x="1073" y="48" text-anchor="end">CANNOTLAH  /  COMMAND INJECTION</text>
+<text class="mono" x="1073" y="48" text-anchor="end">CANNOTLAH  /  ATTACK MODEL</text>
 <text class="title" x="560" y="121" text-anchor="middle">Can a log request start a shell?</text>
 <text x="560" y="153" text-anchor="middle" style="font-size:17px">CVE-2023-29778 let attackers run commands through the log viewer on firmware 4.1.0 Release 2.</text>
 <path class="rail" d="M560 249v8q0 8-8 8H312q-10 0-10 10v9M560 257q0 8 8 8h240q10 0 10 10v9"/>
@@ -147,5 +147,5 @@ SOFTWARE.
 <text x="105" y="278" class="label" style="fill:#00766c">No shell starts</text>
 <text x="105" y="303">The hidden command never runs. The panel<tspan x="105" dy="21">can still show logs through a separate helper.</tspan></text>
 </g>
-<text x="27" y="686" style="font-size:14px"><tspan font-weight="700" fill="#152934">Blocked by CannotLah</tspan> · The web worker cannot launch a shell. A separate helper handles approved log requests.</text>
+<text x="27" y="686" style="font-size:14px"><tspan font-weight="700" fill="#152934">Tested on 4.9.0-op24</tspan> · Seccomp blocked the launch. The broker returned ten log lines.</text>
 </svg>

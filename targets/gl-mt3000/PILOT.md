@@ -61,5 +61,5 @@ the runner, then use the following commands.
 The scorer expects 18 unique trial sessions, three rounds and both arms
 per workload. It checks workload membership, actor and subject identity,
 ordering, duplicate IDs and counter consistency. Invalid input aborts.
-A complete report can contain missing observations. Consult loss explicitly.
-See [measurement methods and limitations](../../docs/testing.md#process-observation).
+Check the loss count even when scoring succeeds.
+See [process observation results](../../docs/testing.md#process-observation).

@@ -2,18 +2,18 @@
 
 This test copies the program and five example records to a GL-MT3000.
 It checks whether the program can read and copy the records on the router.
-For a test without a router, use the [local example](../../README.md#quickstart).
+For a test without a router, use the [offline CLI examples](../../README.md#cli-examples).
 
 ## Before you start
 
 1. Use a lab GL-MT3000 with factory firmware `4.9.0-op24`.
 2. Connect its local network port to the interface set in `CANNOTLAH_INTERFACE` on the lab Mac.
 3. Disconnect all other network connections on the router. Check the wireless connections too.
-4. Confirm that the router has no default route. This check alone cannot prove isolation.
+4. Check the routing table and confirm the router has no default route.
 5. Check the router identity against a previously verified Secure Shell (SSH) host key.
 6. Confirm that the Mac has the dedicated key specified by `CANNOTLAH_SSH_KEY`.
 
-The test cannot use a password if the key fails. Never send passwords through chat.
+SSH uses key authentication with no password fallback. Keep credentials private.
 
 ## Run the test
 

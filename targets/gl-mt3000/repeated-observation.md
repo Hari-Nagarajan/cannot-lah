@@ -7,8 +7,8 @@ Do not collect program arguments, file contents, network data or information abo
 ## Limits for each test
 
 Use three perf descriptors per armed trial. Admit the controller for fork
-and only gated test child IDs for exec and exit. No filtering of traffic
-or enforcement. Allow at most four released children in a batch. Retire
+and only gated test child IDs for exec and exit. Run in observation mode
+with traffic filtering and enforcement off. Release at most four children per batch. Retire
 the IDs after wait. Use bounded userspace delivery with explicit drops.
 
 For a second positive identity, use one transient procd registration for
@@ -37,13 +37,13 @@ Reject incomplete runs, including any failure of the post-run inventory.
 To rescore a completed run use `target/release/examples/score_observation DIRECTORY`.
 Raw trials and events contain ephemeral process identities. Keep them local.
 
-For a future routed test use `make forwarding PEER=<lab IPv4>` only
+For a routed test use `make forwarding PEER=<lab IPv4>` only
 with an authorized private iperf3 server on TCP 5201 across the isolated
 router, an existing route via the configured router and interface, and iperf3 on the Mac.
 Verify the address belongs to the other host and the path crosses the
-Beryl. Neither machine should have an upstream path through the test LAN.
+Beryl. Keep both machines isolated from upstream networks on the test LAN.
 The driver checks the Mac route before each client invocation. The Beryl
 must still have no default route. Three five-second TCP pairs reverse order
 in round two. The armed side holds three probes with empty admission maps.
-This measures idle attachment impact only. Record per-pair receiver rates
+This measures idle attachment impact. Record per-pair receiver rates
 and degradation. Discard results on timeout or incomplete cleanup.

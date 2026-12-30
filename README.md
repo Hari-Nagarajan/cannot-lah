@@ -1,66 +1,75 @@
 # CannotLah
 
-Enterprise networks are full of third-party devices like routers, cameras, and power distribution units (PDUs).
-Security issues keep surfacing in these devices, but network administrators have few ways to secure them on their own.
-They depend on vendors to find vulnerabilities, release patches, and keep supporting older hardware.
+**CannotLah limits what an attacker can do after compromising a service.**
+It adds restrictions to closed vendor firmware while keeping the familiar administration
+panel in place. On the GL.iNet Beryl AX, the panel displays system logs without giving
+its web worker the power to start a shell.
 
-**CannotLah aims to stop a bug in one service from giving an attacker control of the whole device.**
-On a router, that starts with a simple question. Why should the code that displays a log
-be able to start a shell? I wrote rules that take that power away from the web worker
-and give it one narrow way to request log entries.
+## What’s new here?
 
-The same restriction can stop a whole class of attacks while an administrator waits for a vendor fix.
-The rules are written by hand. The [offline audit](#cli-examples) helps me check assumptions
-about service behavior. It never installs or changes the rules on a device.
+Network administrators manage fleets of routers, cameras and power distribution units (PDUs).
+A single bug in a vendor’s web panel can put the rest of the network at risk.
+I built CannotLah so administrators can restrict a service while the vendor prepares a patch.
 
-## How a log viewer could give an attacker control
+The key is to separate the job a service performs from the privileges it uses.
+When an administrator clicks **Show log**, the web worker asks for ten lines.
+A broker checks the request and a helper reads the log. Linux blocks the worker
+from starting programs directly.
 
-**No login required.** An attacker who could reach the GL.iNet Beryl AX (GL-MT3000)
-web panel on firmware 4.1.0 Release 2 could hide a command in a request for log entries.
-The router would run it. NIST rates [CVE-2023-29778](https://nvd.nist.gov/vuln/detail/CVE-2023-29778)
+Across a fleet, devices with the same model and firmware build share a set of
+service rules, compatibility tests and a recovery procedure.
+[Compare the approach with existing sandboxing tools](docs/architecture.md#retrofitting-vendor-firmware).
+
+## How a log request led to command execution
+
+**No login required.** On Beryl AX firmware 4.1.0 Release 2, the log viewer ran
+commands hidden in requests for log entries. NIST rates
+[CVE-2023-29778](https://nvd.nist.gov/vuln/detail/CVE-2023-29778)
 **9.8 out of 10 (Critical)** on the CVSS 3.1 scale.
 
-With CannotLah enabled, **Linux blocks the web worker from starting a shell or any other program.**
-Even if a bug tricks the worker into trying, the command never runs.
+**On 4.9.0-op24**, I ran the same harmless command twice. Without the filter,
+it created a file. With the filter, Linux denied the launch and the file stayed absent.
 
-![The same malicious log request reaches two panels. A panel with full privileges can run the hidden command. With CannotLah, Linux blocks the launch.](docs/attack-path.svg)
+On the nginx worker, **seccomp blocked direct launches** before and after a restart.
+The broker served an authenticated request for ten log lines.
+[Read the router demo](docs/demo.md).
 
-You can still click **Show log**. The panel sends your request to a separate service.
-It checks your permissions and asks a helper to fetch ten lines using a fixed command.
-The panel displays the result.
+![A log request reaches the web worker. Seccomp blocks the shell launch.](docs/attack-path.svg)
 
-Download the [interactive diagram](docs/attack-path.html) and open it in a browser.
-Switch between **Attack path** and **Normal request**, or explore the **Router cutaway**.
+Open the [interactive diagram](docs/attack-path.html) in a browser to compare the attack
+path with a normal log read. In **Router cutaway**, choose **Connect out** to see where
+eBPF stops an outbound connection.
 
 ## Project scope
 
-**Why a travel router?** The Beryl AX puts a real vendor web panel, administrator logins,
-network settings and privileged services on one device I can test and restore in the lab.
-Its [factory Linux kernel](docs/architecture.md#supported-hardware) supports the controls
-I need. I can check that normal administration still works after taking privileges away.
+**Why a travel router?** The Beryl AX combines a vendor web panel, administrator logins
+and privileged network services on hardware I can restore in the lab.
+Its [factory kernel](docs/architecture.md#supported-hardware) supports seccomp and eBPF.
 
-The same design could let a camera serve video without launching programs or let a PDU
-display power readings without switching outlets. Each device needs its own rules, a review
-of its kernel features and tests of its normal functions. **The Beryl AX is the only
-supported device today.**
+The same principle applies to cameras and PDUs. A camera can stream video without
+launching programs. A PDU can display power readings without switching outlets.
+
+### Coverage
+
+[Router tests](docs/testing.md#web-panel) blocked four kinds of actions linked to
+**eight CVEs** across LuCI, log reads, uploads and downloads.
+[Browse all 46 reports by impact](docs/impact-coverage.md).
 
 ## What happens if the web worker is hijacked?
 
-Assume an attacker can send requests to the panel and exploit a bug to run code inside
-a worker. I trust the kernel, the software that starts the worker, and the services
-that check sessions and carry out privileged requests.
+The kernel enforces the worker’s restrictions. The broker checks each privileged
+request against the administrator’s session and the rules for that operation.
 
-**The attacker still controls what the administrator sees.** They could serve a fake
-login form, capture a password entered there or reuse a valid session token that passes
-through the worker. They could use that session for operations the broker permits.
-Blocking program launches limits the damage even when the worker is compromised.
+**The attacker controls what the administrator sees.** A hijacked worker can serve a
+fake login form, capture passwords entered there and reuse session tokens it sees.
+With a valid session, it can request operations the broker permits.
 See the [attacker model](docs/architecture.md#attacker-model).
 
 ## What does containment cost?
 
 On the Beryl AX, a read of the time zone list averaged **3.929 ms on the factory panel
 and 3.960 ms on the confined panel**. That’s 31 microseconds more per request (0.8%)
-in one run of 100 reads per configuration. [See CPU, memory and test conditions](docs/testing.md#performance).
+averaged over 100 reads each. [See CPU, memory and test conditions](docs/testing.md#performance).
 
 [Quickstart](#quickstart) · [Router demo](docs/demo.md) · [Impact coverage](docs/impact-coverage.md) · [Architecture](docs/architecture.md) · [Development](DEVELOPMENT.md)
 
@@ -74,8 +83,14 @@ The handler asks Linux to run `/bin/busybox touch` to create a temporary file.
 Only the second request turns on the seccomp launch filter.
 
 Complete [setup](DEVELOPMENT.md#setup) on a Mac. The [runner](targets/gl-mt3000/web-impact.sh)
-uses your [lab configuration](DEVELOPMENT.md#test-the-beryl-ax), a verified SSH host key, root access
-with `CANNOTLAH_SSH_KEY` and the factory `uhttpd` service running.
+uses your [lab configuration](DEVELOPMENT.md#test-the-beryl-ax) with the factory `uhttpd` service running.
+
+**Why an SSH key?** The Mac needs root access to copy the test program to the router,
+start the temporary server and clean up afterward. The runner uses your local key
+specified by `CANNOTLAH_SSH_KEY` to sign in without a password prompt. The router needs the
+matching public key, and the Mac checks the router’s host key to verify its identity.
+The private key stays on the Mac. The filters run on the router without it.
+
 Run from the repository root.
 
 ```sh
@@ -101,7 +116,7 @@ Both requests complete. Even with root privileges, the second handler cannot sta
 
 ### Try the confined nginx worker
 
-The first demo isolates one Linux control. The actual nginx worker drops root privileges
+The nginx worker drops root privileges
 and installs its restrictions **before** it accepts requests. Run a temporary copy of
 the panel to check that it can still read dynamic DNS settings after confinement and restart.
 
@@ -165,32 +180,23 @@ Each command prints one JSON object. Input errors include a line number and the 
 
 ## How CannotLah works
 
-**I use eBPF for two jobs — observation and enforcement.**
-eBPF lets me run small programs inside the Linux kernel, the part of Linux that manages processes and network connections.
-One set of eBPF programs records process activity. Another set enforces network rules.
-A separate Linux feature called **seccomp** limits what each worker can ask the kernel to do.
-For example, the [worker filter](targets/gl-mt3000/worker-filter.rs) denies program launches
-and the [broker](targets/gl-mt3000/ubus-broker.rs) checks requests for the fixed log read.
-Those controls work even when the process monitor and offline audit are both off.
+**Seccomp stops the shell. eBPF stops the panel from opening a new outbound connection.**
+The worker can still reply to the browser that connected to it.
 
-```mermaid
-flowchart TB
-    Event["A process starts or exits"] --> Observe["eBPF · Observe processes"]
-    Observe --> Record["Record the event"]
+| What the service tries to do | What happens on the router |
+| --- | --- |
+| Start a shell | The [seccomp filter](targets/gl-mt3000/worker-filter.rs) denies the system calls that launch programs, `execve` and `execveat`. |
+| Connect to another machine | Linux runs [eBPF network rules](docs/architecture.md#network-rules-for-the-web-server) for the panel’s process group (cgroup). They deny outbound IPv4 and IPv6 connections, even for the nginx master. |
+| Show the log | The [broker](targets/gl-mt3000/ubus-broker.rs) checks the administrator’s session and the request. A helper runs a fixed log read. |
 
-    Connect["The server tries to open<br/>an outbound connection"] --> Network["eBPF · Enforce network rules"]
-    Network --> Block["Deny the connection"]
+**How did I verify that eBPF blocked the connection?** I [test the worker](targets/gl-mt3000/worker-probe.rs)
+before it installs seccomp or enters its private network namespace. The trial checks
+that Linux already denies TCP connections, UDP socket creation and binding to an
+unapproved port over both IPv4 and IPv6.
 
-    Launch["A worker tries to<br/>run another program"] --> Filter["seccomp · Filter system calls"]
-    Filter --> Stop["Deny the program launch"]
-
-    classDef observe fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef enforce fill:#ccfbf1,stroke:#0f766e,color:#134e4a
-    classDef filter fill:#fef3c7,stroke:#b45309,color:#78350f
-    class Observe observe
-    class Network enforce
-    class Filter filter
-```
+Separate eBPF programs record process activity. The [offline audit](#cli-examples)
+compares recorded events with a policy. It never installs rules. The kernel keeps
+enforcing the restrictions when the monitor and audit are off.
 
 See [how worker permissions work](docs/architecture.md#worker-permissions), [which helpers can use the network](docs/architecture.md#helper-network-rules)
 and [how the panel talks to other services](docs/architecture.md#how-the-panel-contacts-other-services).

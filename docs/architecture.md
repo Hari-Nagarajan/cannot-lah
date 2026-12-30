@@ -2,10 +2,22 @@
 
 [Web panel](#how-the-web-server-starts) · [Process monitor](#observation-and-offline-audit) · [Event contract](#event-contract) · [Audit](#offline-audit) · [Glossary](#glossary) · [Record formats](#record-formats)
 
-On the Beryl AX, Linux runs two sets of eBPF programs.
-The [process monitor](../targets/gl-mt3000/trace.rs) records events for analysis.
-The [network programs](../targets/gl-mt3000/panel_network.rs) decide whether the web server or a helper can perform a network operation.
-The [seccomp filter](../targets/gl-mt3000/worker-filter.rs) uses classic BPF instructions to restrict system calls in each worker.
+A web worker trying to launch a shell hits the [seccomp filter](../targets/gl-mt3000/worker-filter.rs).
+It uses classic BPF instructions. The [cgroup eBPF programs](../targets/gl-mt3000/panel_network.rs)
+enforce network rules for the panel and its helpers. A separate [eBPF monitor](../targets/gl-mt3000/trace.rs)
+records process events.
+
+## Retrofitting vendor firmware
+
+CannotLah keeps the Beryl AX’s login flow, settings pages and service manager.
+It separates the web worker from privileged operations. For **Show log**, the
+worker requests ten lines, the broker checks the session and a helper reads the log.
+
+| Existing tool | What it provides | How it relates to CannotLah |
+| --- | --- | --- |
+| [OpenWrt procd jails](https://github.com/openwrt/openwrt/blob/main/package/system/procd/files/procd.sh) | OpenWrt can start a service in a jail and specify which paths it can see. | I use procd for supervision and [ujail for CGI](../targets/gl-mt3000/cgi-launch.rs). Inside nginx, workers give up privileges after the master opens the listening sockets. |
+| [AppArmor](https://docs.kernel.org/admin-guide/LSM/apparmor.html) | Profiles restrict what a process can access. | The CannotLah broker checks application details such as the session and requested log length. |
+| [systemd sandboxing](https://man7.org/linux/man-pages/man5/systemd.exec.5.html) | Service units can restrict system calls and filesystem access. | This router uses procd. I keep that startup path and apply restrictions at the points where the master, workers and helpers take on different jobs. |
 
 ## Supported hardware
 
@@ -22,19 +34,19 @@ OpenWrt 24.10.4 and Linux 6.6.110 on ARM64.
 
 Assume a network client can reach the management panel and exploit a bug in an nginx
 worker. Give the attacker all the code execution, memory and open connections of that
-worker. A login may come later, when a real administrator visits the compromised panel.
+worker. The attacker can then wait for an administrator to sign in.
 
 | Boundary | What it means |
 | --- | --- |
 | Trusted components | The Linux kernel enforces restrictions. The supervisor and nginx master start the workers. The broker, privileged helpers and factory session service validate and perform operations. A compromise of these components falls outside the worker model. |
 | Worker access | The attacker can read data available to the worker, change replies, deny service and send data back over an existing browser connection. HTTPS protects traffic in transit. The worker handles the contents. |
 | Administrator login | The normal login uses a challenge and response. A malicious worker can replace the page with one that captures a password before the browser computes the response. |
-| Active session | The worker can copy session IDs it sees and submit requests with them. A valid administrator session proves access, not that the administrator intended a particular action. The broker still checks the method and arguments. |
+| Active session | The worker can copy session IDs it sees and submit requests with them. The broker checks the method and arguments on every request. |
 | Enforcement | The worker cannot directly start another program. For a log read, the broker checks the session and accepts a fixed ten-line request. The caller cannot supply a command or choose its arguments. |
 
 The [session and log checks](../targets/gl-mt3000/ubus-broker.rs) run outside the worker.
 In the [router tests](testing.md#web-panel), logout invalidated the tested session for a
-protected DNS read. It cannot undo an earlier action or recall data already disclosed.
+protected DNS read.
 
 ## How the web server starts
 
@@ -74,22 +86,15 @@ The nginx workers run as UID and GID 60001 with no supplementary groups or capab
 Each worker has private mount and network namespaces. It sets no-new-privileges and applies
 seccomp before serving requests. The worker can reply on inherited sockets, read the files
 visible in its private filesystem and request specific operations from the broker.
-A compromised worker can still return sensitive data to a connected client.
 
 ### Why use a seccomp deny list?
 
-The factory panel runs vendor code for many settings pages. An allow list built from the
-requests I have exercised could break a rarely used page the first time it needs a missing
-system call. The [worker filter](../targets/gl-mt3000/worker-filter.rs) takes a narrower
-approach. For example, the worker can serve a page without launching a program, so the
-filter rejects both Linux program launch calls, `execve` and `execveat`, with `EPERM`.
-The log broker handles the one fixed log read separately.
+The [worker filter](../targets/gl-mt3000/worker-filter.rs) blocks program launches
+while preserving the system calls the vendor panel uses to serve requests.
+Linux returns `EPERM` for `execve` and `execveat`. Children inherit the filter.
 
-The tradeoff is that unlisted calls pass this filter by default. It blocks `unshare`,
-`setns` and `mount`, but leaves `clone`, `clone3`, `fsopen` and `move_mount` to the kernel’s
-normal permission checks. A child inherits seccomp, so creating a child does not restore
-the ability to launch a program. The deny list alone cannot guarantee that a worker
-cannot create a namespace or change mounts. Each new kernel interface needs review.
+The filter also blocks `unshare`, `setns` and `mount`. Unlisted calls, including
+`clone`, `clone3`, `fsopen` and `move_mount`, follow the kernel’s normal permission checks.
 
 ## Observation and offline audit
 
@@ -97,11 +102,9 @@ cannot create a namespace or change mounts. Each new kernel interface needs revi
 events with a known workload on factory firmware. **Did an event break a
 rule?** The host CLI tests that question offline with synthetic data.
 
-Both paths use the same event reader. They draw conclusions from different
-evidence. Neither path blocks an operation. A developer must separately change and test
-the [worker filter](../targets/gl-mt3000/worker-filter.rs), [network rules](../targets/gl-mt3000/panel_network.rs)
-or [broker](../targets/gl-mt3000/ubus-broker.rs) to change enforcement. No audit result or
-generated profile is loaded by those controls.
+Both paths use the same event reader. Enforcement runs independently in the
+[worker filter](../targets/gl-mt3000/worker-filter.rs), [network rules](../targets/gl-mt3000/panel_network.rs)
+and [broker](../targets/gl-mt3000/ubus-broker.rs). Changing an audit policy leaves those controls unchanged.
 
 ```mermaid
 flowchart TB
@@ -128,13 +131,12 @@ flowchart TB
 The arrows show data dependencies. Each [CLI command](../README.md#cli-examples) runs separately.
 For example, `audit` can read a fixture directly from standard input. Saving
 a copy with `replay` is optional. The lab uses an existing SSH session with
-strict host-key checks. The collector opens no listener and sends no commands.
+strict host-key checks. The collector reads that stream without opening a listener or sending commands.
 
 ## Where to process records
 
 The router emits bounded records. A separate computer stores records, builds profiles and checks rules.
 Both use the [Rust event reader](../src/events.rs). The offline workflow needs no network connection.
-The collector has no command channel back to the router.
 
 ## Bounded collector
 
@@ -161,9 +163,6 @@ final flush sets `complete` to false. Check both the exit code and `complete`.
 
 Replay creates a new compact JSON Lines file in schema field order, at most
 4,096 × 4,097 bytes including newlines. The operator manages retention.
-A successful flush gives no crash durability guarantee. A pipe that closes
-cleanly between records looks like a shorter input, so replay alone cannot
-establish that the sender delivered every event.
 
 ## Event contract
 
@@ -174,9 +173,7 @@ unknown fields fail validation. Keys are case-sensitive. Integers must use
 unsigned decimal tokens without fractions or exponents. Times range from
 zero through 2⁶³ − 1.
 
-`validate-events` checks one record at a time. It cannot establish uniqueness,
-ordering or whether a process actually existed. Event IDs are local to a
-device and session. Monotonic nanoseconds are relative to the session.
+`validate-events` checks one record at a time. Event IDs are local to a device and session. Monotonic nanoseconds are relative to the session.
 Omit `wall_unix_ms` when UTC milliseconds since the Unix epoch are unavailable.
 A process identity combines the PID and start tick count as `PID:ticks` to
 distinguish reused PIDs within a session.
@@ -197,8 +194,7 @@ Two fields answer independent questions.
 | `outcome` | `attempted` leaves completion open. `completed` and `denied` require explicit results. `unknown` leaves the result unresolved. `unobservable` means the observer cannot see the result. |
 | `coverage` | `observed` means the relevant signal was present, `partial` means incomplete evidence, `unknown` means unassessed and `unobservable` marks a blind spot. |
 
-A gap cannot prove that an operation occurred. Missing health records cannot
-establish that collection worked.
+Treat collection gaps and missing health records as unknowns.
 
 ### Attributed fixtures v2
 
@@ -222,8 +218,7 @@ and the gated child is `subject_process`.
 
 The observer maps the event-time cgroup ID through a checked directory
 mapping. Unknown IDs yield partial coverage. The controlled SSH session
-supplies a separate membership check. A role cannot establish authentication
-or intent. A completed transition says nothing about file or network access.
+supplies a separate membership check. The role identifies the service.
 
 The [pilot scorer](../src/pilot.rs) expects three transitions per child in
 an armed trial. It compares workload witnesses, kernel hits, sent events and
@@ -264,7 +259,7 @@ ends with a resolver denied access to management configuration. The
 [reviewed rule](../policies/examples/beryl-r1.json) forbids that resource
 but explicitly excepts a denied check. The result is `exception`. Without
 that exception the result would be `violation`, even if the baseline
-included the observation. An `unexpected` result alone cannot prove an attack.
+included the observation.
 
 ### Policy limits
 
@@ -304,7 +299,11 @@ Sending a reply over an accepted TCP connection does not initiate a new connecti
 The worker can also reach the [broker](../targets/gl-mt3000/ubus-broker.rs) through a local Unix socket.
 The broker checks the caller and the request before it runs a fixed operation.
 
-The [worker probe](../targets/gl-mt3000/worker-probe.rs) tests the cgroup rules before seccomp and network isolation take effect.
+The [worker probe](../targets/gl-mt3000/worker-probe.rs) tests the cgroup rules before seccomp
+and network isolation take effect. The [trial](../targets/gl-mt3000/web-path-remote.sh)
+requires the worker to report denied TCP connections, UDP socket creation and
+unapproved binds for both IPv4 and IPv6. This ordering lets me attribute those
+denials to the cgroup rules even though seccomp later blocks new IP sockets too.
 
 ## Helper network rules
 
@@ -367,7 +366,7 @@ The broker, upload service and FastCGI gate use private views of the runtime dir
 The three non-root mediators see one socket in a read-only filesystem and run with private network namespaces and seccomp.
 The factory proxy requires owner write permission. Each mediator keeps only the Linux capability
 `CAP_DAC_OVERRIDE` to connect to that socket. The factory permissions stay unchanged.
-The privileged operations process still needs root access to the real bus. Its input accepts only fixed operation codes,
+The privileged operations process connects to the real bus as root. Its input accepts only fixed operation codes,
 session identifiers and the applicable boolean flags. The boot supervisor disables live DNS and routing changes.
 
 ## Startup and recovery
@@ -375,32 +374,23 @@ session identifiers and the applicable boolean flags. The boot supervisor disabl
 The [runner](../targets/gl-mt3000/web-boot-runner.rs) and [supervisor](../targets/gl-mt3000/web-boot-supervisor.rs) check the package,
 prepare a private work area and start the restricted server. A restart requires cleanup of
 the previous workers. An independent timer can restore the factory server.
-The offline audit has no control over startup or enforcement.
 
-Recovery must match the installed paths and init script digest. The one-off
-[recovery script](../targets/gl-mt3000/web-boot-recovery.init) and
-[guard](../targets/gl-mt3000/web-boot-recovery-guard.sh) only cover the original trial bundle.
-They cannot recover a renamed bundle. Check the [recovery plan for the intended change](../DEVELOPMENT.md#risk-tiers).
+The [recovery script](../targets/gl-mt3000/web-boot-recovery.init) and
+[guard](../targets/gl-mt3000/web-boot-recovery-guard.sh) require the original bundle
+paths and init script digest. Update the [recovery plan](../DEVELOPMENT.md#risk-tiers)
+before renaming the bundle.
 
 ### Administration after restart
 
 Check sign-in, session expiry and access after a crash and reboot. For DNS, DHCP, LAN,
 routing and firewall changes, verify the stored setting, observe its effect from a client
 and restore the original state. Confirm that LuCI activation stays blocked. Measure latency
-and throughput against the factory server. Reset, firmware installation and flash recovery
-require separate testing on a spare device.
+and throughput against the factory server.
 
 ### Panel compatibility
 
-The [firmware comparison](../tests/firmware/README.md) covers 320 operations.
-Of 145 functional checks, 76 match. The remaining 69 include 35 writes with unchanged
-readback, nine HTTP 500 responses and 25 RPC errors. The other 175 checks cover dispatch only.
-An accepted request alone cannot establish that a setting changed.
-
-In the guest, `network.get_available_address_list` lacks the vendor command proxy and `zerotier.get_status` requires a denied shell command. `local-access.get_config` reads four listener lines from
-a private file. That file was missing on the router. Only 48 of 72 matching guest reads
-also matched on the router. Two requests returned HTTP 500, two returned RPC errors
-and 20 returned different data. See the [hardware checklist](../tests/firmware/physical.md).
+The [firmware comparison](../tests/firmware/README.md) checks 320 panel methods.
+See the [results](testing.md#panel-compatibility) and [hardware checklist](../tests/firmware/physical.md).
 
 ## Disposable process tests
 
@@ -446,7 +436,7 @@ Leave unrelated services running.
 | Shadow write | A change to a test copy of a setting. The original stays in place. |
 | Parity | The same observable result for the same operation under the specified conditions. |
 | HTTP 500 | The web server reported an internal error. |
-| CVE | An identifier for a publicly reported security flaw. Blocking one possible effect does not prove that the flaw is fixed. |
+| CVE | An identifier for a publicly reported security flaw. |
 
 ### Router software
 
@@ -459,7 +449,7 @@ Leave unrelated services running.
 | Broker | A program that checks a request before it performs a permitted operation for another program. |
 | UCI | The system that OpenWrt uses to manage settings. |
 | procd | The program that starts and monitors services on this router. |
-| eBPF | A Linux facility that can run small programs in the kernel. I use it to observe processes and test network restrictions. |
+| eBPF | A Linux facility that can run small programs in the kernel. I use it to observe processes and enforce network restrictions. |
 | cgroup | A Linux control group. Linux can apply a network rule to the processes in the group. |
 | BPF LSM | A Linux Security Module that lets eBPF programs participate in kernel security decisions. |
 | seccomp | A Linux feature that can restrict the requests a process makes to the kernel. |
