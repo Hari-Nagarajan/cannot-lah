@@ -5,13 +5,13 @@ Security issues keep surfacing in these devices, but network administrators have
 They depend on vendors to find vulnerabilities, release patches, and keep supporting older hardware.
 
 **CannotLah aims to stop a bug in one service from giving an attacker control of the whole device.**
-I study what each service needs to do and restrict it to those actions.
-Even if an attacker exploits a vulnerability, I want to stop them from taking over the device,
-stealing credentials, or using it to attack the rest of the network.
+On a router, that starts with a simple question. Why should the code that displays a log
+be able to start a shell? I wrote rules that take that power away from the web worker
+and give it one narrow way to request log entries.
 
-Different vulnerabilities can give an attacker the same power. If a service never needs to launch another program,
-I can block that action across many known vulnerabilities (CVEs) and even bugs nobody has discovered yet.
-That makes administrators less dependent on how quickly a vendor ships a patch and gives them time to test updates before deployment.
+The same restriction can stop a whole class of attacks while an administrator waits for a vendor fix.
+The rules are written by hand. The [offline audit](#cli-examples) helps me check assumptions
+about service behavior. It never installs or changes the rules on a device.
 
 ## How a log viewer could give an attacker control
 
@@ -19,8 +19,6 @@ That makes administrators less dependent on how quickly a vendor ships a patch a
 web panel on firmware 4.1.0 Release 2 could hide a command in a request for log entries.
 The router would run it. NIST rates [CVE-2023-29778](https://nvd.nist.gov/vuln/detail/CVE-2023-29778)
 **9.8 out of 10 (Critical)** on the CVSS 3.1 scale.
-
-**Why should a log viewer have that much power?**
 
 With CannotLah enabled, **Linux blocks the web worker from starting a shell or any other program.**
 Even if a bug tricks the worker into trying, the command never runs.
@@ -36,9 +34,33 @@ Switch between **Attack path** and **Normal request**, or explore the **Router c
 
 ## Project scope
 
-CannotLah targets the **GL.iNet Beryl AX (GL-MT3000)** with [factory firmware](docs/architecture.md#supported-hardware).
-On [firmware 4.9.0-op24](docs/testing.md#web-panel),
-the panel served the approved log request while Linux blocked direct program launches, including after a service restart.
+**Why a travel router?** The Beryl AX puts a real vendor web panel, administrator logins,
+network settings and privileged services on one device I can test and restore in the lab.
+Its [factory Linux kernel](docs/architecture.md#supported-hardware) supports the controls
+I need. I can check that normal administration still works after taking privileges away.
+
+The same design could let a camera serve video without launching programs or let a PDU
+display power readings without switching outlets. Each device needs its own rules, a review
+of its kernel features and tests of its normal functions. **The Beryl AX is the only
+supported device today.**
+
+## What happens if the web worker is hijacked?
+
+Assume an attacker can send requests to the panel and exploit a bug to run code inside
+a worker. I trust the kernel, the software that starts the worker, and the services
+that check sessions and carry out privileged requests.
+
+**The attacker still controls what the administrator sees.** They could serve a fake
+login form, capture a password entered there or reuse a valid session token that passes
+through the worker. They could use that session for operations the broker permits.
+Blocking program launches limits the damage even when the worker is compromised.
+See the [attacker model](docs/architecture.md#attacker-model).
+
+## What does containment cost?
+
+On the Beryl AX, a read of the time zone list averaged **3.929 ms on the factory panel
+and 3.960 ms on the confined panel**. That’s 31 microseconds more per request (0.8%)
+in one run of 100 reads per configuration. [See CPU, memory and test conditions](docs/testing.md#performance).
 
 [Quickstart](#quickstart) · [Impact coverage](docs/impact-coverage.md) · [Architecture](docs/architecture.md) · [Development](DEVELOPMENT.md)
 
@@ -46,36 +68,65 @@ the panel served the approved log request while Linux blocked direct program lau
 
 ### Watch the router block a command
 
-Run a temporary copy of the web panel on a **Beryl AX running 4.9.0-op24**.
-The trial asks it to read the dynamic DNS settings, then tries to launch a command
-that would create a harmless marker file. The read should work. The file should never appear.
+Run the same harmless command twice on a **Beryl AX with factory firmware 4.9.0-op24**.
+A temporary web server on the router’s loopback interface starts a test handler as root.
+The handler asks Linux to run `/bin/busybox touch` to create a temporary file.
+Only the second request turns on the seccomp launch filter.
 
-Complete [setup](DEVELOPMENT.md#setup) on a Mac. The [device runner](tools/panel_trial.py)
-uses your [lab configuration](DEVELOPMENT.md#test-the-beryl-ax), a verified SSH host key and root access
-with `CANNOTLAH_SSH_KEY`. Keep a separate way to recover the router.
+Complete [setup](DEVELOPMENT.md#setup) on a Mac. The [runner](targets/gl-mt3000/web-impact.sh)
+uses your [lab configuration](DEVELOPMENT.md#test-the-beryl-ax), a verified SSH host key, root access
+with `CANNOTLAH_SSH_KEY` and the factory `uhttpd` service running.
+Run from the repository root.
 
-1. From the project directory, run `./cannotlah-dev test device health`. Stop if it fails.
-2. Run `./cannotlah-dev test device confined`. This builds the ARM64 programs, starts
-   the temporary panel, tests it, restarts it and repeats the checks before cleanup.
-3. Replace `RUN_ID` with the confined run’s ID and inspect the result.
+```sh
+./cannotlah-dev test device health && make web-impact-test
+```
+
+Look for these consecutive lines in the [test output](targets/gl-mt3000/web-impact-remote.sh).
+
+```text
+uid=0
+outcome=executed
+uid=0
+outcome=denied
+```
+
+| Same launch as root | Without filter | With filter |
+| --- | --- | --- |
+| Start BusyBox | `outcome=executed` | `outcome=denied` (Linux returned `EPERM`) |
+| Temporary file | Created | Absent |
+
+The runner checks for the file, removes it between requests and checks again.
+Both requests complete. Even with root privileges, the second handler cannot start BusyBox.
+
+### Try the confined nginx worker
+
+The first demo isolates one Linux control. The actual nginx worker drops root privileges
+and installs its restrictions **before** it accepts requests. Run a temporary copy of
+the panel to check that it can still read dynamic DNS settings after confinement and restart.
+
+```sh
+./cannotlah-dev test device confined
+```
+
+Use the run ID it prints in place of `RUN_ID`.
 
 ```sh
 ./cannotlah-dev test evidence --run RUN_ID --json
 ```
 
-| What to check | Expected result |
-| --- | --- |
-| Normal read | `gate_native_equals_production=yes` and `restart_gate_native_equals_production=yes` are both true. The temporary panel returned the same settings as the factory panel. |
-| Blocked command | A passing trial requires Linux to return `EPERM` on the worker’s direct launch attempt and the marker file to stay absent, including after restart. The [trial script](targets/gl-mt3000/web-path-remote.sh) checks both internally. |
-| Unauthorized change | `shadow_dns_forged_session=denied_no_write` is true. A forged session could not change the test DNS settings. |
-| Cleanup | `health.result` is `restored`. The router’s routes and configuration match the starting state. |
-
-See [what I tested](docs/testing.md) for the log viewer results and other checks.
+In `observations`, check that `gate_native_equals_production=yes` and
+`restart_gate_native_equals_production=yes` are both true. The [worker trial](targets/gl-mt3000/web-path-remote.sh)
+also fails if the worker can launch a program or create the marker by running a command.
+Check that `health.result` is `restored`. See [what I tested](docs/testing.md#web-panel)
+for the log viewer and recovery results.
 
 ### CLI examples
 
 <details>
 <summary>Inspect findings, create a policy candidate or replay events</summary>
+
+These examples compare synthetic events with a policy on your computer. They leave the router unchanged.
 
 Run `make build` first. Run this block in one shell. The report uses a separate fixture with four incomplete events.
 All four results are `indeterminate`.
@@ -118,6 +169,9 @@ Each command prints one JSON object. Input errors include a line number and the 
 eBPF lets me run small programs inside the Linux kernel, the part of Linux that manages processes and network connections.
 One set of eBPF programs records process activity. Another set enforces network rules.
 A separate Linux feature called **seccomp** limits what each worker can ask the kernel to do.
+For example, the [worker filter](targets/gl-mt3000/worker-filter.rs) denies program launches
+and the [broker](targets/gl-mt3000/ubus-broker.rs) checks requests for the fixed log read.
+Those controls work even when the process monitor and offline audit are both off.
 
 ```mermaid
 flowchart TB

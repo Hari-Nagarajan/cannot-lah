@@ -18,6 +18,24 @@ OpenWrt 24.10.4 and Linux 6.6.110 on ARM64.
 | Restrict network access | [cgroup v2 programs](../docs/testing.md#isolation) control IPv4 and IPv6 sockets and traffic. |
 | Restrict worker actions | Private mount and network namespaces isolate each worker. Seccomp filters system calls. This kernel exposes no usable BPF LSM attachment point. |
 
+## Attacker model
+
+Assume a network client can reach the management panel and exploit a bug in an nginx
+worker. Give the attacker all the code execution, memory and open connections of that
+worker. A login may come later, when a real administrator visits the compromised panel.
+
+| Boundary | What it means |
+| --- | --- |
+| Trusted components | The Linux kernel enforces restrictions. The supervisor and nginx master start the workers. The broker, privileged helpers and factory session service validate and perform operations. A compromise of these components falls outside the worker model. |
+| Worker access | The attacker can read data available to the worker, change replies, deny service and send data back over an existing browser connection. HTTPS protects traffic in transit. The worker handles the contents. |
+| Administrator login | The normal login uses a challenge and response. A malicious worker can replace the page with one that captures a password before the browser computes the response. |
+| Active session | The worker can copy session IDs it sees and submit requests with them. A valid administrator session proves access, not that the administrator intended a particular action. The broker still checks the method and arguments. |
+| Enforcement | The worker cannot directly start another program. For a log read, the broker checks the session and accepts a fixed ten-line request. The caller cannot supply a command or choose its arguments. |
+
+The [session and log checks](../targets/gl-mt3000/ubus-broker.rs) run outside the worker.
+In the [router tests](testing.md#web-panel), logout invalidated the tested session for a
+protected DNS read. It cannot undo an earlier action or recall data already disclosed.
+
 ## How the web server starts
 
 ```mermaid
@@ -80,7 +98,10 @@ events with a known workload on factory firmware. **Did an event break a
 rule?** The host CLI tests that question offline with synthetic data.
 
 Both paths use the same event reader. They draw conclusions from different
-evidence. Neither path blocks an operation.
+evidence. Neither path blocks an operation. A developer must separately change and test
+the [worker filter](../targets/gl-mt3000/worker-filter.rs), [network rules](../targets/gl-mt3000/panel_network.rs)
+or [broker](../targets/gl-mt3000/ubus-broker.rs) to change enforcement. No audit result or
+generated profile is loaded by those controls.
 
 ```mermaid
 flowchart TB

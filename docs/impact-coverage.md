@@ -3,8 +3,9 @@
 **Compromising one service shouldn’t give an attacker control of the router.**
 A web panel should be able to show logs without giving anyone a shell.
 
-I use 65 CVE reports to guide my tests. On the GL-MT3000 (`4.9.0-op24`), CannotLah has already
-blocked four kinds of harmful actions linked to eight reports.
+These 46 CVE reports show how attackers could use a compromised service to take control
+of the device or reach private data. In [router tests](testing.md#web-panel) on the
+GL-MT3000 (`4.9.0-op24`), CannotLah blocked four kinds of actions linked to eight reports.
 
 | Impact I want to prevent | Progress in router tests | Related CVEs |
 | --- | --- | --- |
@@ -18,13 +19,8 @@ blocked four kinds of harmful actions linked to eight reports.
 | Inject commands or settings through upgrades, plugins or modems | Future target | [CVE-2026-12187](https://nvd.nist.gov/vuln/detail/CVE-2026-12187), [CVE-2026-18612](https://nvd.nist.gov/vuln/detail/CVE-2026-18612), [CVE-2026-18613](https://nvd.nist.gov/vuln/detail/CVE-2026-18613), [CVE-2026-18684](https://nvd.nist.gov/vuln/detail/CVE-2026-18684), [CVE-2026-18685](https://nvd.nist.gov/vuln/detail/CVE-2026-18685) |
 | Run code through scripts, libraries or scheduled tasks | Future target | [CVE-2023-50922](https://nvd.nist.gov/vuln/detail/CVE-2023-50922), [CVE-2024-45262](https://nvd.nist.gov/vuln/detail/CVE-2024-45262), [CVE-2026-11450](https://nvd.nist.gov/vuln/detail/CVE-2026-11450), [CVE-2026-19980](https://nvd.nist.gov/vuln/detail/CVE-2026-19980) |
 | Run code through the password handler, `glc` or an unspecified service | Future target | [CVE-2026-11452](https://nvd.nist.gov/vuln/detail/CVE-2026-11452), [CVE-2024-39227](https://nvd.nist.gov/vuln/detail/CVE-2024-39227), [CVE-2024-39225](https://nvd.nist.gov/vuln/detail/CVE-2024-39225) |
-| Bypass login or take over a session | Future target | [CVE-2023-46453](https://nvd.nist.gov/vuln/detail/CVE-2023-46453), [CVE-2023-50919](https://nvd.nist.gov/vuln/detail/CVE-2023-50919), [CVE-2023-50920](https://nvd.nist.gov/vuln/detail/CVE-2023-50920), [CVE-2024-45261](https://nvd.nist.gov/vuln/detail/CVE-2024-45261), [CVE-2026-156902](https://nvd.nist.gov/vuln/detail/CVE-2026-156902) |
 | Gain privileges or access restricted services | Future target | [CVE-2023-50921](https://nvd.nist.gov/vuln/detail/CVE-2023-50921), [CVE-2024-45260](https://nvd.nist.gov/vuln/detail/CVE-2024-45260), [CVE-2026-11505](https://nvd.nist.gov/vuln/detail/CVE-2026-11505), [CVE-2026-156898](https://nvd.nist.gov/vuln/detail/CVE-2026-156898) |
 | Read, change or delete files without permission | Future target | [CVE-2024-27356](https://nvd.nist.gov/vuln/detail/CVE-2024-27356), [CVE-2024-45259](https://nvd.nist.gov/vuln/detail/CVE-2024-45259), [CVE-2025-25685](https://nvd.nist.gov/vuln/detail/CVE-2025-25685), [CVE-2026-19979](https://nvd.nist.gov/vuln/detail/CVE-2026-19979) |
-| Crash login or overload the API | Future target | [CVE-2024-28077](https://nvd.nist.gov/vuln/detail/CVE-2024-28077), [CVE-2025-2811](https://nvd.nist.gov/vuln/detail/CVE-2025-2811) |
-| Crash traffic management or VPN services | Future target | [CVE-2026-136869](https://nvd.nist.gov/vuln/detail/CVE-2026-136869), [CVE-2026-136870](https://nvd.nist.gov/vuln/detail/CVE-2026-136870), [CVE-2026-136871](https://nvd.nist.gov/vuln/detail/CVE-2026-136871), [CVE-2026-136872](https://nvd.nist.gov/vuln/detail/CVE-2026-136872), [CVE-2026-136876](https://nvd.nist.gov/vuln/detail/CVE-2026-136876), [CVE-2026-136877](https://nvd.nist.gov/vuln/detail/CVE-2026-136877) |
-| Crash plugin or network storage services | Future target | [CVE-2026-136873](https://nvd.nist.gov/vuln/detail/CVE-2026-136873), [CVE-2026-136874](https://nvd.nist.gov/vuln/detail/CVE-2026-136874), [CVE-2026-136875](https://nvd.nist.gov/vuln/detail/CVE-2026-136875), [CVE-2026-18585](https://nvd.nist.gov/vuln/detail/CVE-2026-18585) |
-| Intercept DDNS or remote management traffic | Future target | [CVE-2024-39229](https://nvd.nist.gov/vuln/detail/CVE-2024-39229), [CVE-2026-156900](https://nvd.nist.gov/vuln/detail/CVE-2026-156900) |
 | Corrupt plugin service memory | Future target | [CVE-2025-2851](https://nvd.nist.gov/vuln/detail/CVE-2025-2851) |
 
 [What I tested on the router](testing.md)
