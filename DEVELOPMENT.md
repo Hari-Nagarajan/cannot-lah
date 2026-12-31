@@ -539,6 +539,7 @@ Update [tools/rules.csv](tools/rules.csv), the table below and the corresponding
 | Limit hardware LED changes to explicit confined trials | `make gates` · `test_live_led` |
 | Keep isolated compatibility settings off live routers | `make gates` · `test_shadow_isolation` |
 | Reject missing or changed panel RPC restrictions | `make gates` · `test_rpc_guard` |
+| Require allow and deny checks for all nine backlog rules | `make gates` · `test_backlog_gate` |
 | Reject missing altered or extra trial files | `make gates` · `test_transfer_contents` |
 | Check trial file destinations and copies | `make gates` · `test_trial_installation` |
 | Check firmware results against the operation inventory | `make gates` · `test_invalid_comparison` |

@@ -14,7 +14,7 @@ AI coding agents make it economical for the community to build a sandbox
 profile once per model and firmware version and share it with everyone
 running that build.
 
-[Quickstart](#quickstart) · [How it works](#how-cannotlah-works) · [Project scope](#project-scope) · [Development](DEVELOPMENT.md)
+[Quickstart](#quickstart) · [How it works](#how-cannotlah-works) · [Rule examples](#rule-examples) · [Project scope](#project-scope) · [Development](DEVELOPMENT.md)
 
 ## How CannotLah works
 
@@ -55,6 +55,32 @@ uploaded files and downloads of private files. Those four actions appear
 in [eight reported vulnerabilities](docs/impact-coverage.md#router-results).
 Reading the time zone list took [31 microseconds longer](docs/testing.md#performance)
 per request on average, an increase of **0.8%**.
+
+## Rule examples
+
+An admin and a viewer both have valid sessions. Can both change DNS?
+The `allow_operation` function accepts the admin's request and rejects the
+viewer's. The `confirm_change` function then checks that the observed DNS
+address matches the approved value.
+
+[Compare accepted and rejected requests](https://cannot-lah.github.io/attack-path.html#rules) for all nine rules.
+
+| What the rule checks | Example decision |
+| --- | --- |
+| Session and role | Reject an expired admin session. |
+| Privileged helpers | Accept a request for ten log lines. Reject extra command arguments. |
+| Service permissions | Let the DNS service resolve names. Reject a request to open a VPN tunnel. |
+| Firmware input | Reject a vendor update below the rollback floor. |
+| Secret access | Accept a DDNS token read by the DDNS service. Reject the same read by the panel worker. |
+| Network and account changes | Reject a change when the readback differs from the request. |
+| Persistence and outbound connections | Accept the maintenance job that rotates logs. Reject an unlisted DDNS destination. |
+| Traffic and LAN access | Accept a reply to an existing client. Reject a new SSH connection into the LAN. |
+| Storage writes | Accept a maintenance status update under `/run`. Reject a flash write. |
+
+Run the [rule tests](tests/test_backlog_rules.py) with
+`python3 -B -m unittest tests.test_backlog_rules`.
+See the [nine functions](tools/backlog_rules.py) and their
+[return conditions](docs/architecture.md#backlog-rule-functions).
 
 ## Sharing the work
 

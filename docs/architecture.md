@@ -1,6 +1,6 @@
 # CannotLah architecture
 
-[Web panel](#how-the-web-server-starts) · [Process monitor](#observation-and-offline-audit) · [Event contract](#event-contract) · [Audit](#offline-audit) · [Glossary](#glossary) · [Record formats](#record-formats)
+[Web panel](#how-the-web-server-starts) · [Process monitor](#observation-and-offline-audit) · [Event contract](#event-contract) · [Audit](#offline-audit) · [Backlog rules](#backlog-rule-functions) · [Glossary](#glossary) · [Record formats](#record-formats)
 
 A web worker trying to launch a shell hits the [seccomp filter](../targets/gl-mt3000/worker-filter.rs).
 It uses classic BPF instructions. The [cgroup eBPF programs](../targets/gl-mt3000/panel_network.rs)
@@ -458,6 +458,24 @@ children in private temporary directories. The supervisor stays outside the rest
 and bounds the run. After an interruption, wait for the timeout and check the process
 and directory from a fresh SSH session. Remove only confirmed test leftovers.
 Leave unrelated services running.
+
+## Backlog rule functions
+
+The [rule functions](../tools/backlog_rules.py) return decisions for all nine
+backlog categories. The [tests](../tests/test_backlog_rules.py) cover accepted,
+rejected and malformed inputs.
+
+| ID | Backlog category | Rule function |
+| --- | --- | --- |
+| `auth` | Management authentication and authorization | `allow_operation` returns true for a listed operation and role with `session_verified=true` before expiry. |
+| `helper` | Panel commands and privileged helpers | `allow_helper` returns true for a listed helper operation with exact arguments. |
+| `service` | Separate network-facing services | `allow_service_capability` returns true for a listed service and capability pair. |
+| `firmware` | Firmware, configuration and provisioning input | `allow_firmware_input` returns true for `vendor-update` with `signature_verified=true`, a newer version and the rollback floor satisfied. |
+| `secrets` | Credential and configuration disclosure | `allow_secret_read` returns true for a listed service and secret pair. |
+| `changes` | Unauthorized network and account changes | `confirm_change` returns true for an approved admin value when `readback_verified=true` and the observed value matches. |
+| `persistence` | Persistence and outbound command-and-control | `allow_persistence_or_outbound` returns true for a listed service, action and target. |
+| `traffic` | Traffic interception and LAN movement | `allow_traffic` returns true for a listed service, action and destination. |
+| `storage` | Destructive writes and availability | `allow_storage_write` returns true for a listed service, action and path. |
 
 ## Glossary
 

@@ -218,6 +218,7 @@ BINDINGS = {
     "live-led": "tests.test_panel_trial",
     "shadow-isolation": "tests.test_panel_trial",
     "rpc-guard": "tests.test_panel_trial",
+    "backlog-virtual": "tests.test_backlog_rules",
     "transfer": "tests.test_panel_trial",
     "installation": "tests.test_panel_trial",
     "comparison": "tests.test_cannotlah_dev",

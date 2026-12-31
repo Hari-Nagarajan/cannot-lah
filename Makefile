@@ -541,5 +541,6 @@ gates:
 	python3 -B -m unittest tests.test_extract_factory_nginx
 	python3 -B tools/test_gates.py
 	python3 -B tools/test_repository.py
+	python3 -B -m unittest tests.test_backlog_rules
 	python3 -B -m unittest tests.test_cannotlah_dev tests.test_panel_trial
 	python3 -B tools/recovery.py

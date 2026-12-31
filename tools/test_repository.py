@@ -121,6 +121,19 @@ class Rejections(unittest.TestCase):
         with self.assertRaises(ValueError):
             repo.check_inventory(rows, rules, tests, verify.STEPS + [["make", "new-gate"]], table)
 
+    def test_backlog_gate(self):
+        with Path("tools/rules.csv").open() as source:
+            rows = list(csv.DictReader(source))
+        tests = {row["negative_test"] for row in rows}
+        rules = repo.make_rules(Path("Makefile").read_text())
+        table = repo.inventory_text(rows)
+        gates_deps, gates_recipe = rules["gates"]
+        removed = gates_recipe.replace("\tpython3 -B -m unittest tests.test_backlog_rules\n", "")
+        self.assertNotEqual(removed, gates_recipe)
+        with self.assertRaisesRegex(ValueError, "Missing implementation of backlog-virtual"):
+            repo.check_inventory(rows, {**rules, "gates": (gates_deps, removed)},
+                                 tests, verify.STEPS, table)
+
     def test_targets(self):
         rules = repo.make_rules(Path("Makefile").read_text())
         tiers = json.loads(Path("tools/targets.json").read_text())

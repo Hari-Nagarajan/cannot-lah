@@ -19,6 +19,7 @@ live-board,Restrict board operations to explicit confined hardware profiles with
 live-led,Limit hardware LED changes to explicit confined trials,gates,test_live_led,
 shadow-isolation,Keep isolated compatibility settings off live routers,gates,test_shadow_isolation,
 rpc-guard,Reject missing or changed panel RPC restrictions,gates,test_rpc_guard,
+backlog-virtual,Require allow and deny checks for all nine backlog rules,gates,test_backlog_gate,
 transfer,Reject missing altered or extra trial files,gates,test_transfer_contents,
 installation,Check trial file destinations and copies,gates,test_trial_installation,
 comparison,Check firmware results against the operation inventory,gates,test_invalid_comparison,
