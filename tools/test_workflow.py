@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -155,6 +156,32 @@ class Workflow(unittest.TestCase):
         for path in (Path("targets/other/file.rs"), Path(".github/workflows/extra.yml")):
             with self.assertRaises(ValueError):
                 source_checks.check_location(path)
+
+        workflow = source_checks.PAGES_WORKFLOW.read_text()
+        source_checks.check_pages(workflow)
+        for change in ("contents: read", "branches: [main]", "environment: pages-sync",
+                       "cannot-lah/cannot-lah.github.io", "docs/**/*.html"):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                source_checks.check_pages(workflow.replace(change, "changed"))
+
+    def test_pages_mirror(self):
+        workflow = source_checks.PAGES_WORKFLOW.read_text()
+        command = next(line.strip() for line in workflow.splitlines() if line.strip().startswith("rsync "))
+        source = self.root / "source/docs"
+        site = self.root / "site"
+        for folder in (source, site):
+            (folder / "nested").mkdir(parents=True)
+        (source / "index.html").write_text("new")
+        (site / "index.html").write_text("old")
+        (source / "nested/view.html").write_text("diagram")
+        (source / "draft.md").write_text("skip")
+        (source / "link.html").symlink_to("draft.md")
+        (site / "nested/old.html").write_text("obsolete")
+        (site / "CNAME").write_text("keep")
+        for _ in range(2):
+            subprocess.run(shlex.split(command), cwd=self.root, check=True, capture_output=True)
+            files = {str(p.relative_to(site)): p.read_text() for p in site.rglob("*") if p.is_file()}
+            self.assertEqual(files, {"index.html": "new", "nested/view.html": "diagram", "CNAME": "keep"})
 
     def test_protocol(self):
         for name, other in [("worker_message.rs", "broker_operation"), ("broker_operation.rs", "worker_message")]:

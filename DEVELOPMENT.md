@@ -221,6 +221,23 @@ Check the commit identifier before you use an archive. Older archives can remain
 
 Before publication, include reproducible build instructions, tested firmware, recovery steps and synthetic examples. Review the [license](LICENSE).
 
+## Update the interactive diagrams
+
+Push self-contained HTML files under `docs/` to `main`. [Sync Pages HTML](.github/workflows/pages.yml)
+mirrors them to [the site repository](https://github.com/cannot-lah/cannot-lah.github.io).
+Paths are relative to `docs/`. Deleting a page also removes it from the site.
+Keep non-HTML files, hidden paths and symlinks out of the diagrams’ dependencies.
+
+To retry, run **Sync Pages HTML** on `main` from the Actions tab. The workflow
+reads the latest `main` and skips the commit when the HTML already matches.
+GitHub Pages serves the site repository’s `main` branch from its root.
+
+The `pages-sync` environment allows only `main`. Its `PAGES_SSH_KEY` secret
+pairs with a write deploy key on the site repository. To rotate it, add a
+new key there, replace the environment secret, verify a sync and remove the
+old key. When changing the workflow, review the diff and update its SHA-256
+in [source_checks.py](tools/source_checks.py).
+
 ## Evaluate a policy
 
 Run `make evaluate` to compare the frozen policy with three sets of synthetic events.
@@ -537,7 +554,7 @@ Update [tools/rules.csv](tools/rules.csv), the table below and the corresponding
 | Require a Conventional Commits header and body separator | `make gates` · `test_conventional_message` |
 | Verify staged contents in isolation before commit | `make gates` · `test_staged` |
 | Reject prohibited files and common credential and device patterns | `make gates` · `test_private_files` |
-| Restrict target directories and CI permissions | `make gates` · `test_scope` |
+| Restrict target directories and CI permissions to verification and the reviewed Pages mirror | `make gates` · `test_scope` |
 | Keep worker encoding independent of broker dispatch | `make gates` · `test_protocol` |
 | Check schema examples and rejections against the CLI | `make check` · `test_schema` |
 | Require one passing result for a focused test | `make gates` · `test_ambiguous_focus` |

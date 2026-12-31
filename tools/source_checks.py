@@ -1,5 +1,6 @@
 """Offline checks for repository contents. Never print a matching secret."""
 from pathlib import Path
+import hashlib
 import json
 import re
 import subprocess
@@ -50,10 +51,19 @@ def inspect(path, data):
     return text
 
 
+PAGES_WORKFLOW = Path(".github/workflows/pages.yml")
+
+
+def check_pages(text):
+    # Only the reviewed HTML mirror may use the organization site's deploy key.
+    if hashlib.sha256(text.encode()).hexdigest() != "237a412d2f1ce8a1a317e1b1adf1bc9aa6a83dd6d1fc3e32d5703b398dce83d9":
+        raise ValueError("Unexpected Pages workflow change")
+
+
 def check_location(path):
     if path.parts[0] == "targets" and path.parts[1:2] != ("gl-mt3000",):
         raise ValueError(f"{path}: unsupported hardware target")
-    if path.parts[:2] == (".github", "workflows") and path.name != "userspace.yml":
+    if path.parts[:2] == (".github", "workflows") and path not in (Path(".github/workflows/userspace.yml"), PAGES_WORKFLOW):
         raise ValueError(f"{path}: unexpected workflow")
 
 
@@ -75,7 +85,9 @@ def check_sources(paths):
                 event = json.loads(row)
                 if event.get("source") != "fixture" or not event.get("device_id", "").startswith("synthetic-"):
                     raise ValueError(f"{path}: only synthetic event fixtures may be tracked")
-        if path.parts[:2] == (".github", "workflows"):
+        if path == PAGES_WORKFLOW:
+            check_pages(text)
+        elif path.parts[:2] == (".github", "workflows"):
             if (path.name != "userspace.yml" or "\n  contents: read\n" not in text
                     or "persist-credentials: false" not in text or "- run: make verify-clean" not in text
                     or re.search(r"(?im):\s*write\b|write-all|\b(?:publish|deploy)\b|git push|gh release", text)):

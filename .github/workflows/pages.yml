@@ -1,0 +1,46 @@
+name: Sync Pages HTML
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**/*.html']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-html
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'Hari-Nagarajan/cannot-lah' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pages-sync
+    timeout-minutes: 5
+    steps:
+      # Use current main even on retries so an older job cannot revert the site.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: cannot-lah/cannot-lah.github.io
+          ref: main
+          path: site
+          ssh-key: ${{ secrets.PAGES_SSH_KEY }}
+      - name: Mirror HTML
+        run: |
+          rsync -rcm --delete --exclude='.*' --include='*/' --include='*.html' --exclude='*' source/docs/ site/
+      - name: Update the organization site
+        run: |
+          revision=$(git -C source rev-parse HEAD)
+          cd site
+          git add -A -- .
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "docs: sync HTML from Hari-Nagarajan/cannot-lah@$revision"
+          git push origin HEAD:main

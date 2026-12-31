@@ -34,7 +34,7 @@ commit-review,Require approval of the staged snapshot and parent,gates,test_comm
 commit-message,Require a Conventional Commits header and body separator,gates,test_conventional_message,
 staged,Verify staged contents in isolation before commit,gates,test_staged,
 source,Reject prohibited files and common credential and device patterns,gates,test_private_files,
-scope,Restrict target directories and CI permissions,gates,test_scope,
+scope,Restrict target directories and CI permissions to verification and the reviewed Pages mirror,gates,test_scope,
 protocol,Keep worker encoding independent of broker dispatch,gates,test_protocol,
 examples,Check schema examples and rejections against the CLI,check,test_schema,
 focused,Require one passing result for a focused test,gates,test_ambiguous_focus,
