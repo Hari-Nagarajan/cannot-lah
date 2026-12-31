@@ -62,7 +62,7 @@ def check_targets(rules, tiers):
             raise ValueError(f"Invalid tier for {name}")
         if any(tiers.get(dep, 0) > tier for dep in deps):
             raise ValueError(f"Higher risk prerequisite for {name}")
-        if tier < 2 and re.search(r"(?m)^(?!\s*(?:ba)?sh -n ).*?(?:\bssh\b|\bscp\b|\b(?:ba)?sh targets/|cannotlah-dev\s+test\s+device\b|tools\.panel_trial\b|\brouter_ssh\b|--example forward\b)", recipe):
+        if tier < 2 and re.search(r"(?m)^(?!\s*(?:ba)?sh -n ).*?(?:\bssh\b|\bscp\b|\b(?:ba)?sh targets/|cannotlah-dev\s+test\s+device\b|tools\.panel_trial\b|tools[./]web_deploy\b|\brouter_ssh\b|--example forward\b)", recipe):
             raise ValueError(f"Device command in offline target {name}")
 
 
@@ -194,6 +194,7 @@ BINDINGS = {
     "examples": "tools/schema_checks.py",
     "focused": "tests.test_cannotlah_dev",
     "panel-lines": "tools/line_coverage.py",
+    "deploy": "tests.test_web_deploy",
     "bundle": "tools/web_boot_bundle.py verify",
     "archive": "tools/verify.py $@",
     "suite-map": "tools/repository.py",

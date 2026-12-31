@@ -39,6 +39,7 @@ protocol,Keep worker encoding independent of broker dispatch,gates,test_protocol
 examples,Check schema examples and rejections against the CLI,check,test_schema,
 focused,Require one passing result for a focused test,gates,test_ambiguous_focus,
 panel-lines,Measure executed lines for all eight panel modules,coverage,test_host_evidence,
+deploy,Reject persistent panel activation without a verified new boot,check,test_reject_unverified_boot,
 bundle,Verify the ARM64 panel bundle,web-boot-bundle,test_reject_tampered_payload,
 archive,Check archive names and contents against the verified build,release,test_archive,
 suite-map,Include each top-level Python test module in verification,gates,test_suite_map,

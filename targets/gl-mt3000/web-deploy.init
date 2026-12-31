@@ -1,0 +1,11 @@
+#!/bin/sh /etc/rc.common
+# Run independently of SSH and nginx, including on the first candidate boot.
+START=79
+USE_PROCD=1
+start_service() {
+    local root=/usr/lib/cannotlah
+    case "$(cat "$root/state" 2>/dev/null)" in pending|restoring) ;; *) return 0 ;; esac
+    procd_open_instance
+    procd_set_param command /bin/sh "$root/manage.sh" guard
+    procd_close_instance
+}

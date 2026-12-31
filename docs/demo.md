@@ -37,7 +37,7 @@ flowchart TB
 | File on disk | Present | Absent |
 
 The file showed which request actually launched BusyBox.
-[Run this comparison on a Beryl AX](../README.md#quickstart).
+[Run this comparison on a Beryl AX](../DEVELOPMENT.md#watch-the-router-block-a-command).
 
 ## Then I broke Show log
 

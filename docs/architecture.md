@@ -158,7 +158,7 @@ flowchart TB
     class Monitor observe
 ```
 
-The arrows show data dependencies. Each [CLI command](../README.md#cli-examples) runs separately.
+The arrows show data dependencies. Each [CLI command](../DEVELOPMENT.md#cli-examples) runs separately.
 For example, `audit` can read a fixture directly from standard input. Saving
 a copy with `replay` is optional. The lab uses an existing SSH session with
 strict host-key checks. The collector reads that stream without opening a listener or sending commands.
@@ -401,14 +401,42 @@ session identifiers and the applicable boolean flags. The boot supervisor disabl
 
 ## Startup and recovery
 
-The [runner](../targets/gl-mt3000/web-boot-runner.rs) and [supervisor](../targets/gl-mt3000/web-boot-supervisor.rs) check the package,
-prepare a private work area and start the restricted server. A restart requires cleanup of
-the previous workers. An independent timer can restore the factory server.
+The [deployment command](../tools/web_deploy.py) targets the existing nginx
+service on factory `4.9.0-op24`. It uses the Mac’s pinned SSH connection,
+compares the router’s init script with the known factory digest and renders
+the [procd startup script](../targets/gl-mt3000/nginx-procd.init.in) with
+the verifier and manifest digests. The original init script stays in
+`/usr/lib/cannotlah/factory-nginx.init`.
 
-The [recovery script](../targets/gl-mt3000/web-boot-recovery.init) and
-[guard](../targets/gl-mt3000/web-boot-recovery-guard.sh) require the original bundle
-paths and init script digest. Update the [recovery plan](../DEVELOPMENT.md#risk-tiers)
-before renaming the bundle.
+The [device manager](../targets/gl-mt3000/web-deploy.sh) checks the transfer,
+prepares a disposable runtime and runs nginx’s configuration check before
+changing the service. It records the original LuCI state and enables the
+[recovery guard](../targets/gl-mt3000/web-deploy.init) at startup priority
+79, ahead of nginx at 80. Once the guard reports ready, the manager stops
+and disables uHTTPd, replaces the nginx init script by atomic rename and
+syncs the filesystem. The Mac requests one reboot.
+
+At each startup the [runner](../targets/gl-mt3000/web-boot-runner.rs)
+prepares a fresh runtime. The [supervisor](../targets/gl-mt3000/web-boot-supervisor.rs)
+applies network policy and checks the workers’ credentials, isolation and
+seccomp state. The Mac requires a new boot ID, the same deployment transaction,
+two restricted workers, healthy HTTP and HTTPS, DNS, a route back to the Mac,
+unchanged configuration hashes and an authenticated log read. The ten-line
+request must return a nonempty log of at most 65,536 bytes. The hundred-line
+request must return the adapter’s invalid-parameters error (`-32602`).
+The Mac logs out before confirming the installation.
+
+A pending deployment has a four-minute deadline on each boot. The guard
+runs under procd independently of SSH. Confirmation and rollback take the
+same lock. A failed check triggers rollback from the Mac. If the Mac is
+gone, the guard restores factory nginx and the original LuCI state. After
+commit the guard stays dormant. Later reboots start the protected service
+without a Mac. Use SSH for [rollback or removal](../README.md#check-or-undo-the-deployment).
+The manager refuses to overwrite an unrelated nginx init script.
+
+The earlier [recovery script](../targets/gl-mt3000/web-boot-recovery.init)
+and [guard](../targets/gl-mt3000/web-boot-recovery-guard.sh) belong to the
+bounded boot trial. They always restore the factory panel after the trial.
 
 ### Administration after restart
 

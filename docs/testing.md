@@ -4,7 +4,7 @@ On the GL.iNet Beryl AX (GL-MT3000), the confined web panel displayed the system
 log while Linux blocked the web worker from launching programs. The hardware tests
 used GL.iNet 4.9.0-op24, OpenWrt r28959-29397011cc and Linux 6.6.110 on ARM64.
 
-[Run the router demo](../README.md#quickstart) · [See coverage by impact](impact-coverage.md) · [How the controls work](architecture.md#worker-permissions)
+[Run the router demo](../DEVELOPMENT.md#watch-the-router-block-a-command) · [See coverage by impact](impact-coverage.md) · [How the controls work](architecture.md#worker-permissions)
 
 ## Web panel
 
@@ -21,7 +21,7 @@ used GL.iNet 4.9.0-op24, OpenWrt r28959-29397011cc and Linux 6.6.110 on ARM64.
 | Restore the factory panel | The watchdog restored factory HTTP and HTTPS. File hashes matched, DNS worked and the default route remained in place. |
 
 The log test used the normal management ports during a temporary switch. The
-[nginx worker trial](../README.md#try-the-confined-nginx-worker) uses a separate panel
+[nginx worker trial](../DEVELOPMENT.md#try-the-confined-nginx-worker) uses a separate panel
 and compares its dynamic DNS read with the factory response.
 
 ## Performance

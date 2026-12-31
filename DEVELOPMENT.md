@@ -1,7 +1,7 @@
 # Developing CannotLah
 
 Run commands from the repository root. The default workflow uses local fixtures and builds for ARM64.
-For the router demo, see [Test the Beryl AX](#test-the-beryl-ax).
+For the router demo, see [Router experiments](#router-experiments).
 
 | I want to… | Start here |
 | --- | --- |
@@ -9,6 +9,7 @@ For the router demo, see [Test the Beryl AX](#test-the-beryl-ax).
 | Work on a change | [Task workflow](#task-workflow) · [Code graph](#local-code-graph) |
 | Run tests or diagnose a failure | [Test selection](#find-and-run-a-test) · [Results](#inspect-a-result) · [Compare runs](#compare-results) |
 | Review and commit | [Independent review](#independent-review) · [Git hooks](#commit-checks) |
+| Audit or replay synthetic events | [CLI examples](#cli-examples) |
 | Evaluate a policy | [Frozen evaluation](#evaluate-a-policy) · [Inspect a finding](#inspect-a-finding) |
 | Test the panel | [Firmware VM](tests/firmware/README.md) · [Router trials](#test-the-beryl-ax) |
 | Prepare a release | [Build and release checks](#choose-a-check) · [Rule inventory](#rule-inventory) |
@@ -42,7 +43,7 @@ Install the hooks once per clone. The installer stops if another hook directory 
 The scanner installer verifies the SHA-256 of Gitleaks 8.24.3. Checks verify the archive again
 and scan files, commit messages and release artifacts offline.
 
-Use `./cannotlah-dev` for development tasks and `bin/cannotlah` for [event and policy commands](README.md#cli-examples).
+Use `./cannotlah-dev` for development tasks and `bin/cannotlah` for [event and policy commands](#cli-examples).
 
 ## Task workflow
 
@@ -223,7 +224,7 @@ Before publication, include reproducible build instructions, tested firmware, re
 ## Evaluate a policy
 
 Run `make evaluate` to compare the frozen policy with three sets of synthetic events.
-See [how the audit classifies events](docs/architecture.md#offline-audit) and the [CLI examples](README.md#cli-examples).
+See [how the audit classifies events](docs/architecture.md#offline-audit) and the [CLI examples](#cli-examples).
 
 Six of seven [training events](tests/fixtures/offline-audit/training.jsonl) supply usable evidence.
 They produce four expected observations across two roles. The [audit policy](policies/examples/beryl-r1.json)
@@ -240,21 +241,64 @@ freeze the inputs. Changing them starts a new experiment. Never regenerate trust
 Counting violations and unexpected events as alerts gives four true positives and five true negatives.
 The four incomplete events are excluded. These counts describe the fixtures.
 
+## CLI examples
+
+Run `make build` first. These commands use synthetic events on your computer.
+The [offline audit](docs/architecture.md#offline-audit) compares events with
+a policy. It never installs rules. Kernel enforcement runs independently of
+the eBPF process monitor and the audit.
+
 ### Inspect a finding
+
+Run the following block in one shell.
 
 ```sh
 read digest policy < policies/examples/beryl-r1.sha256
 ./bin/cannotlah audit "$policy" "$digest" < tests/fixtures/offline-audit/withheld.jsonl
+./bin/cannotlah report "$policy" "$digest" < tests/fixtures/offline-audit/gaps.jsonl
 ```
 
 For example, `withheld-3` records an **attempt** to access `resolver-management-config`.
 The audit flags it as `forbidden_resource`. The outcome of the attempt is unknown.
 
+The report classifies all four events in `gaps.jsonl` as `indeterminate`.
+
 ### Review a candidate
+
+Build a candidate from the training events and check its format. Use a new
+output filename each time. The [frozen evaluation](#evaluate-a-policy) uses
+a separately reviewed policy.
+
+```sh
+./bin/cannotlah profile target/candidate.json < tests/fixtures/offline-audit/training.jsonl
+./bin/cannotlah validate-policy target/candidate.json
+```
 
 Check the firmware, roles, expected observations, severities, forbidden actions and exceptions.
 Write a separate audit policy. Record its SHA-256 before examining evaluation results.
 Keep the trusted digest separate from the candidate.
+
+### Replay events
+
+Replay five records into a new file. Check for `"complete":true` before validating the copy.
+A failed replay can leave a partial file.
+
+```sh
+./bin/cannotlah replay target/sample.jsonl < tests/fixtures/events.jsonl
+./bin/cannotlah validate-events < target/sample.jsonl
+```
+
+### CLI results
+
+Each command prints one JSON object. Input errors include a line number and the count of valid records so far.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The command completed. Check the audit counts for violations. |
+| 1 | Check the input, output path and available storage. |
+| 2 | Check the command name and arguments. |
+
+See the [record formats](docs/architecture.md#record-formats).
 
 ## Risk tiers
 
@@ -284,7 +328,52 @@ Device commands read `.env` automatically. Shell variables take precedence. SSH 
 Set `CANNOTLAH_SSH_PORT` for a custom port. Boot trials also require `CANNOTLAH_SOURCE_IP`,
 the Mac’s address on that interface. The runner checks the gateway and the SSH host key.
 
-Run a panel trial.
+For [persistent deployment](README.md#quickstart), set `CANNOTLAH_SOURCE_IP`
+and use `make deploy` from an interactive terminal. Deployment reboots the
+router. Deployment, rollback and uninstall are Tier 4 operations. Status is
+read-only. The host suite runs the deployment controller and shell transitions
+against synthetic services and files. Hardware validation requires a separate
+recovery path and [post-boot checks](docs/architecture.md#administration-after-restart).
+Restore factory services before running the temporary panel trials below.
+
+## Router experiments
+
+Start with a GL-MT3000 on factory firmware `4.9.0-op24`, factory nginx and
+`uhttpd` running, and a separate way to recover access. Check the
+[connection settings](#test-the-beryl-ax) and [risk tiers](#risk-tiers) first.
+
+### Watch the router block a command
+
+The [runner](targets/gl-mt3000/web-impact.sh) starts a web server on the
+router’s loopback interface. A root handler tries to create a file with
+`/bin/busybox touch` twice. Only the second request uses seccomp.
+
+```sh
+./cannotlah-dev test device health
+```
+
+Once the health check passes, run the experiment.
+
+```sh
+make web-impact-test
+```
+
+Look for these consecutive lines in the [test output](targets/gl-mt3000/web-impact-remote.sh).
+
+```text
+uid=0
+outcome=executed
+uid=0
+outcome=denied
+```
+
+The runner verifies that the first request created the file, removes it and
+checks that the second request left it absent. Linux returns `EPERM` on the
+second launch.
+
+### Panel trials
+
+Choose a trial and run the health check first.
 
 ```sh
 ./cannotlah-dev test device health
@@ -304,14 +393,39 @@ The limit is 240 seconds. At least 16 MiB of memory must be available before and
 The report contains hashes and selected results. Raw router output stays out of the report.
 Inspect the saved evidence before reporting results.
 
-### Device evidence
+### Try the confined nginx worker
 
-The task option `--device confined` records the planned mode. To run the trial and
-attach its results to a review, use the run ID printed by the first command.
+The trial starts a separate panel. Its nginx worker drops root privileges
+and installs the restrictions before accepting requests. Compare the dynamic
+DNS settings with the factory response before and after a worker restart.
+Use the printed run ID in place of `RUN_ID`.
 
 ```sh
 ./cannotlah-dev test device confined
 ./cannotlah-dev test evidence --run RUN_ID --json
+```
+
+In `observations`, check that `gate_native_equals_production=yes` and
+`restart_gate_native_equals_production=yes` are both true. The [worker trial](targets/gl-mt3000/web-path-remote.sh)
+also fails if the worker can launch a program or create the marker by running a command.
+Check that `health.result` is `restored`. See [what I tested](docs/testing.md#web-panel)
+for the log viewer and recovery results.
+
+The [worker probe](targets/gl-mt3000/worker-probe.rs) checks the eBPF rules
+before the worker installs seccomp or enters its private network namespace.
+Linux must deny TCP connections, UDP socket creation and attempts to bind
+an unapproved port over IPv4 and IPv6.
+
+See [worker permissions](docs/architecture.md#worker-permissions),
+[helper network access](docs/architecture.md#helper-network-rules) and
+[panel service calls](docs/architecture.md#how-the-panel-contacts-other-services).
+
+### Device evidence
+
+Record the planned mode with `--device confined` at task intake. Attach the
+saved run to the review.
+
+```sh
 ./cannotlah-dev task review ID --device-run RUN_ID --json
 ```
 
@@ -428,6 +542,7 @@ Update [tools/rules.csv](tools/rules.csv), the table below and the corresponding
 | Check schema examples and rejections against the CLI | `make check` · `test_schema` |
 | Require one passing result for a focused test | `make gates` · `test_ambiguous_focus` |
 | Measure executed lines for all eight panel modules | `make coverage` · `test_host_evidence` |
+| Reject persistent panel activation without a verified new boot | `make check` · `test_reject_unverified_boot` |
 | Verify the ARM64 panel bundle | `make web-boot-bundle` · `test_reject_tampered_payload` |
 | Check archive names and contents against the verified build | `make release` · `test_archive` |
 | Include each top-level Python test module in verification | `make gates` · `test_suite_map` |

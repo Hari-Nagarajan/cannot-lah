@@ -2,7 +2,7 @@
 
 This test copies the program and five example records to a GL-MT3000.
 It checks whether the program can read and copy the records on the router.
-For a test without a router, use the [offline CLI examples](../../README.md#cli-examples).
+For a test without a router, use the [offline CLI examples](../../DEVELOPMENT.md#cli-examples).
 
 ## Before you start
 
