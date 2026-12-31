@@ -241,7 +241,7 @@ See [startup and recovery](docs/architecture.md#startup-and-recovery).
 - [Router experiments](DEVELOPMENT.md#router-experiments) and [offline CLI examples](DEVELOPMENT.md#cli-examples)
 - [Mozilla Public License 2.0](LICENSE)
 
-[diagram]: https://hari-nagarajan.github.io/cannot-lah/attack-path.html
+[diagram]: https://cannot-lah.github.io/attack-path.html
 [asu]: https://news.engineering.asu.edu/2026/07/researchers-race-against-routers-and-hackers/
 [mtrends]: https://cloud.google.com/blog/topics/threat-intelligence/m-trends-2026
 [patch]: https://talos.talosintelligence.com/vulnerability_reports/TALOS-2025-2306
