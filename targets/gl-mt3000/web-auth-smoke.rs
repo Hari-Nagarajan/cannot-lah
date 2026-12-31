@@ -1708,32 +1708,50 @@ fn log_readonly_smoke(password: &str) -> io::Result<()> {
     Ok(())
 }
 
-fn operational_log_readonly_smoke(password: &str) -> io::Result<()> {
-    let sid = login(&panel_url()?, password)?;
-    let result = rpc(
-        &panel_url()?,
-        170,
-        "call",
-        json!([sid, "logread", "get_system_log", {"level":"all","module":["all"],"keyword":"","lines":10}]),
-    )?;
-    let len = result
-        .get("log")
-        .and_then(Value::as_str)
-        .map_or(0, str::len);
-    if len == 0 || len > 65_536 {
-        return Err(invalid("operational fixed log read was empty or oversized"));
-    }
-    println!("operational_logread.fixed_log_len={len}");
-    if rpc(
-        &panel_url()?,
-        171,
-        "call",
-        json!([sid, "logread", "get_system_log", {"level":"all","module":["all"],"keyword":"","lines":100}]),
-    )
-    .is_ok()
+fn check_log_session(
+    sid: &str,
+    mut request: impl FnMut(u32, &str, Value) -> io::Result<(u16, Value)>,
+) -> io::Result<usize> {
+    let read = |lines: u32| json!([sid, "logread", "get_system_log", {"level":"all","module":["all"],"keyword":"","lines":lines}]);
+    // Don't let an early return from either probe skip the logout attempt.
+    let result = (|| {
+        let (status, response) = request(170, "call", read(10))?;
+        let len = response["result"]["log"].as_str().map_or(0, str::len);
+        if status != 200
+            || response["id"] != 170
+            || response.get("error").is_some()
+            || !(1..=65_536).contains(&len)
+        {
+            return Err(invalid("invalid response to fixed log read"));
+        }
+        let (status, response) = request(171, "call", read(100))?;
+        if status != 200
+            || response["id"] != 171
+            || response["error"]["code"] != -32602
+            || response.get("result").is_some()
+        {
+            return Err(invalid("missing explicit log line count denial"));
+        }
+        Ok(len)
+    })();
+    let (status, logout) = request(172, "logout", json!({"sid":sid}))?;
+    if status != 200
+        || logout["id"] != 172
+        || logout.get("error").is_some()
+        || logout.get("result").is_none()
     {
-        return Err(invalid("operational unapproved log line count was accepted"));
+        return Err(invalid("log check logout failed"));
     }
+    result
+}
+
+fn operational_log_readonly_smoke(password: &str) -> io::Result<()> {
+    let base = panel_url()?;
+    let sid = login(&base, password)?;
+    let len = check_log_session(&sid, |id, method, params| {
+        rpc_response(&base, id, method, params)
+    })?;
+    println!("operational_logread.fixed_log_len={len}");
     println!("operational_logread.unapproved_line_count=denied");
     Ok(())
 }
@@ -2289,4 +2307,55 @@ fn main() -> io::Result<()> {
         missing_services.join(",")
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod deployment_tests {
+    use super::*;
+
+    #[test]
+    fn log_check_requires_explicit_denial_and_logout() {
+        for failure in [
+            "none",
+            "read",
+            "network",
+            "server",
+            "wrong_code",
+            "accepted",
+            "logout",
+        ] {
+            let mut logged_out = false;
+            let result = check_log_session("synthetic", |id, method, params| match id {
+                170 => {
+                    assert_eq!(params[3]["lines"], 10);
+                    if failure == "read" {
+                        return Err(invalid("missing log"));
+                    }
+                    Ok((200, json!({"id":170,"result":{"log":"line"}})))
+                }
+                171 => {
+                    assert_eq!(params[3]["lines"], 100);
+                    match failure {
+                        "network" => Err(invalid("connection lost")),
+                        "server" => Ok((503, Value::Null)),
+                        "wrong_code" => Ok((200, json!({"id":171,"error":{"code":-32603}}))),
+                        "accepted" => Ok((200, json!({"id":171,"result":{}}))),
+                        _ => Ok((200, json!({"id":171,"error":{"code":-32602}}))),
+                    }
+                }
+                172 => {
+                    assert_eq!(method, "logout");
+                    assert_eq!(params["sid"], "synthetic");
+                    logged_out = true;
+                    if failure == "logout" {
+                        return Err(invalid("logout failed"));
+                    }
+                    Ok((200, json!({"id":172,"result":{}})))
+                }
+                _ => unreachable!(),
+            });
+            assert!(logged_out);
+            assert_eq!(result.is_ok(), failure == "none");
+        }
+    }
 }

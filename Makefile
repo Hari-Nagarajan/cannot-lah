@@ -40,6 +40,9 @@ check: test build
 	sh -n targets/gl-mt3000/web-path.sh
 	sh -n targets/gl-mt3000/web-path-live.sh
 	sh -n targets/gl-mt3000/web-path-remote.sh
+	sh -n targets/gl-mt3000/web-deploy.init
+	sh -n targets/gl-mt3000/web-deploy.sh
+	python3 -B -m unittest tests.test_web_deploy
 	sh -n targets/gl-mt3000/web-boot-rollback.sh
 	sh -n targets/gl-mt3000/web-boot-switch-watchdog.sh
 	sh -n targets/gl-mt3000/web-boot-recovery-guard.sh
@@ -417,6 +420,17 @@ web-path-build: logread-trial-build
 
 web-path-test: web-path-build
 	sh targets/gl-mt3000/web-path.sh
+
+.PHONY: deploy deploy-status rollback uninstall
+deploy: web-boot-bundle
+	$(CARGO) build --frozen --release --bin cannotlah-web-auth-smoke
+	python3 -B -m tools.web_deploy deploy
+
+deploy-status:
+	python3 -B -m tools.web_deploy status
+
+rollback uninstall:
+	python3 -B -m tools.web_deploy $@
 
 .PHONY: web-boot-bundle
 web-boot-bundle: web-path-build
