@@ -63,7 +63,10 @@ The `allow_operation` function accepts the admin's request and rejects the
 viewer's. The `confirm_change` function then checks that the observed DNS
 address matches the approved value.
 
-[Compare accepted and rejected requests](https://cannot-lah.github.io/attack-path.html#rules) for all nine rules.
+[Explore all nine rules](https://cannot-lah.github.io/attack-path.html#rules).
+Pick a rule and switch between **Rejected request** and **Accepted request**.
+Use **Router cutaway** to follow the same request through the router.
+Drag the timeline to inspect a step, or press 1–9 to change rules.
 
 | What the rule checks | Example decision |
 | --- | --- |
