@@ -34,6 +34,22 @@ def plan(kind, *args):
                 or (options["live_route"] == "1" and args.count("1") > 1)):
             raise ValueError("Invalid live trial options")
         options.update(mode="confined", hold="1")
+    elif (kind == "live-board" and args in ((), ("ovpn",), ("wg",), ("tailscale",), ("category",), ("preflight",), ("malware",))) or (
+            kind == "worker" and args == ("confined-board",)):
+        if kind == "live-board":
+            files["board-check.html"] = "targets/gl-mt3000/board-check.html"
+        files["board-read.lua"] = "targets/gl-mt3000/board-read.lua"
+        options = dict(mode="confined", hold=str(int(kind == "live-board")), live_board="1")
+        if args == ("malware",):
+            options["malware_trial"] = "1"
+        elif args == ("preflight",):
+            options["preflight"] = "1"
+        elif args == ("category",):
+            options["category_trial"] = "1"
+        elif kind == "live-board" and args:
+            options["inactive_vpn"] = args[0]
+    elif (kind == "live-led" and not args) or (kind == "worker" and args == ("confined-led",)):
+        options = dict(mode="confined", hold=str(int(kind == "live-led")), live_led="1")
     elif kind == "worker" and len(args) <= 1:
         mode = (args and args[0]) or "nobody"
         if mode == "confined-bus":
@@ -47,6 +63,7 @@ def plan(kind, *args):
     else:
         raise ValueError("Invalid panel trial")
     files.update({key: FILES[key] for key in WORKER})
+    files["rpc-guard.lua"] = "targets/gl-mt3000/rpc-guard.lua"
     files["network-policy"] = FILES["boot-supervisor"]
     files["broker-probe"] = "target/ubus-broker-probe"
     if options["mode"] != "nobody":
@@ -57,6 +74,7 @@ def plan(kind, *args):
 
 # Destinations are fixed by the host. Never take a path from the manifest.
 DESTINATIONS = {
+    "board-check.html": "board-check.html",
     "launcher": "launcher",
     "broker": "broker",
     "broker-probe": "broker-probe",
@@ -132,7 +150,7 @@ def run(kind, *args, transport=ssh):
     files, options = plan(kind, *args)
     with tempfile.TemporaryFile() as stream:
         script = package(stream, files, options)
-        ports = {"live": (18086, 18087), "path-live": (18086,)}.get(kind, ())
+        ports = {"live-board": (18086, 18087), "live-led": (18086, 18087), "live": (18086, 18087), "path-live": (18086,)}.get(kind, ())
         status = transport(script, stream, ports)
     if options["mode"] in FAILURES:
         if status != 97 or transport((TARGET / "web-worker-recovered.sh").read_text()) != 0:

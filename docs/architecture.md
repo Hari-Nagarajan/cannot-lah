@@ -87,6 +87,36 @@ Each worker has private mount and network namespaces. It sets no-new-privileges 
 seccomp before serving requests. The worker can reply on inherited sockets, read the files
 visible in its private filesystem and request specific operations from the broker.
 
+### Which RPC handlers can run?
+
+Boot and worker trials insert the [RPC guard](../targets/gl-mt3000/rpc-guard.lua)
+at the start of `oui.rpc.call`, before lookup of Lua modules or native services.
+Only listed object and method pairs can proceed. Network and Wi-Fi reads take
+no arguments. DNS and edge routing changes go through the existing adapters and
+broker validation. Factory network and Wi-Fi setters, password changes, file
+sharing, media services and unknown handlers are unavailable through this path.
+Unlisted features are unavailable even to an administrator.
+
+The [FastCGI gate](../targets/gl-mt3000/fcgi-gate.rs) accepts only the internal
+`/rpc` DDNS configuration read with empty arguments. It rejects direct
+`/cgi-bin/glc` requests and duplicate JSON fields and reconstructs the request.
+The worker filter and broker remain necessary if the worker itself is compromised.
+These rules do not cover separate service listeners or establish router results
+for the [impact reports](impact-coverage.md).
+
+### Isolated firmware settings
+
+The [networkless VM profile](../tests/firmware/README.md#private-settings-in-the-isolated-panel)
+uses the same guard with a separate [private settings adapter](../targets/gl-mt3000/panel-shadow.lua).
+The VM startup configuration alone creates the shared memory dictionary that enables it.
+The adapter checks the root session and maps each supported write to a private
+getter. It validates all fields, limits each record to 32 KiB and checks for
+conflicting writes before storing it. Unrecognized requests still go through
+the guard. The adapter cannot issue a factory write or start a service.
+Neither the router trial nor boot configuration installs these modules.
+The 145 matched VM cases measure projected RPC values and private readback.
+They do not establish live router functionality.
+
 ### Why use a seccomp deny list?
 
 The [worker filter](../targets/gl-mt3000/worker-filter.rs) blocks program launches
@@ -565,3 +595,237 @@ See the [event contract](#event-contract) for how to interpret fields and [devel
 </details>
 
 <!-- formats:end -->
+
+### Temporary system LED control
+
+Only the explicit GL-MT3000 LED trial enables the confined LED adapter.
+The broker checks the factory root session on every panel request. Three
+fixed operations read, enable or disable the white system LED through sysfs.
+The privileged SSH operator can also exercise the off operation locally.
+A detached watchdog pauses the gl_led instance to prevent its polling loop
+overriding the setting. It disarms the trial under the same file lock as the
+broker, restores initial brightness and resumes the instance. No trigger, boot setting or UCI value changes.
+
+### Opt-in board profile
+
+The GL-MT3000 board trial collects a bounded startup snapshot on the SSH
+side before serving a request. The [collector](../targets/gl-mt3000/board-read.lua)
+receives no browser input. It projects non-secret fields without copying
+VPN credentials, full configurations or custom repository URLs to the worker.
+The root-only file stays in the private trial directory. The [broker](../targets/gl-mt3000/board.rs)
+requires a factory administrator session and selects a single projection by
+operation number. A group number selects entries within one client list.
+Only exact factory feed lines can return a public ROM URL. The LAN snapshot
+contains validated address, MAC, tag and name fields. The repeater view
+combines the radio MAC and DFS capability with live reconnect flags.
+Address discovery uses a directly assigned public IPv4 address
+on a single default route. A private lease needs a fresh upstream observation.
+The startup snapshot does not track changes to existing records.
+Client group rows come from instantiated groups, excluding provider templates.
+Empty providers include typed metadata. The uninitialized WireGuard server
+returns empty key fields only when neither key exists. The default OpenVPN
+profile includes public DH parameters from a fixed, bounded ROM file.
+No credential value or configurable file path enters these projections.
+The [group handler](../targets/gl-mt3000/board_groups.rs) supplements the
+two group lists with a live read of a single empty test folder per client.
+It accepts only creation of Lab, rename to Changed and removal of Changed.
+A root-owned marker records creation in the current trial. The mediator
+checks the exact group fields and rejects ID collisions and client or peer
+sections. It never changes tunnel settings or starts a connection. Remote package indexes, active
+DDNS and active ZeroTier are outside this profile.
+
+The broker reads the switch assignment and LED preference directly from UCI.
+Only the interactive board trial enables switch assignment. It accepts LED
+or no function and refuses to replace a different assignment. The setting
+survives trial shutdown. No VM settings module is transferred.
+
+A second private snapshot supplies Wi-Fi, reboot and screen schedules and
+an empty tunnel list only for the disabled default routing profile. Switch
+synchronization checks compare the live GPIO and LED setting. The broker
+does not synchronize hardware on assignment. The switch page uses only the
+number of saved repeater networks. The broker returns up to 128 empty
+entries without identifiers or credentials. The disabled ZeroTier profile
+exposes only three false flags. Successful calls log a fixed operation
+number without arguments or response data in the temporary trial log.
+
+The package page uses the same numeric field as the VPN group selector
+for a page index from 1 to 128. The collector sorts up to 1024 installed
+name and version pairs. Each reply contains at most eight entries.
+For the repository totals, the collector counts distinct validated names
+absent from the installed set in the bounded root-owned backup list.
+Only the count enters the snapshot. Search and details are limited to BusyBox. The collector uses the ROM
+package record without the internal Auto-Installed flag when the installed
+record matches it. A mismatch returns only the installed name and version. Package management, including
+automatic repository updates requested by the UI, remains blocked.
+
+The board's saved failover and IGMP getters check the persistent profile
+separately from kernel-only trial changes. The hosts read requires a match
+with both ROM and a literal default and returns only that constant. Three
+firewall getters can recognize the retained, disabled redirect beside a
+disabled DMZ and the exact final deny chain. Recognition never restores
+a write marker or permits changes to those rows. New factory-named rejections
+use a separate nftables table. The broker requires exact legacy rows, checks
+for section collisions and limits deletion to records in the current trial.
+
+Nine factory getters share existing authenticated read operations for
+Tor, AdGuard Home, Tailscale, empty parental profiles, disabled DMZ,
+WAN drops, blacklist mode, disabled IPv6 and inactive DPI. They accept
+no arguments. The parental read can recognize the exact empty profile
+from a previous trial without granting edit ownership. A reply can
+confirm a current setting without proving the prior write.
+
+Only the interactive board trial serves [live checks](../targets/gl-mt3000/board-check.html)
+on the loopback listener. Fixed buttons use the factory client and normal
+session checks. They report field checks without copying credentials or
+returning raw replies. These checks are separate from stock UI coverage.
+The factory numeric selector 1 and the app label both select operation 47.
+The broker receives only the operation number and session context.
+The weekly statistics preference requires disabled app statistics before
+and after commit. It never starts collection or clears data.
+On the disabled br-lan CAKE profile, a one-time edit from zero rates
+or the earlier reversed trial pair saves 42 Mbps up and 55 Mbps down.
+The LAN queue faces clients, so UCI upload is 55000 and download is 42000
+in kbit/s. The mediator checks the
+disabled state and both rates before and after. It cannot enable shaping,
+change interfaces or start the service. The separate disabled DPI QoS
+profile stores 23 up and 42 down without scaling. As on the factory
+panel, all eight application categories stay at middle priority while
+disabled. Other profile shapes fail closed.
+
+The [rule scenarios](../targets/gl-mt3000/board_firewall.rs) use reserved
+UCI sections in a fixed order. Inbound and outbound TCP rejections are
+applied to the eth0 and br-lan forward path in a separate nftables table.
+The mediator checks its saved representation before replacement. It never
+invokes the firewall include scripts. It checks the eight expected UCI
+include definitions and compares their files with the read-only image. Redirect records stay disabled and
+require an initially empty port-forward configuration. The check page
+displays trial results only. This leaves ordinary fw4 reload, inbound
+forwarding and traffic verification as separate checks. A failed apply
+may leave UCI ahead of the kernel. Check both before retrying.
+
+The [preference checks](../targets/gl-mt3000/board_preferences.rs) change
+only the live detection interval for the existing failover mode. The
+disabled IPv6 default and disabled full-cone NAT and SIP options can be
+reapplied without enabling anything. In the default profile, DDNS, DPI and package source requests
+only verify matching inactive or empty settings. The reply distinguishes
+these checks from writes. Provider activity, feed replacement and
+activation of a new filter remain outside that default profile.
+
+The [network trial](../targets/gl-mt3000/board_edge.rs) accepts a disabled
+DMZ beside the disabled test redirect. Separate runtime actions add drops
+on WAN input, enable LAN snooping with IGMPv2 and block a single synthetic
+MAC on an empty active blacklist. Only the DMZ record is persistent. No
+client-provided values reach the kernel or the UCI command line.
+
+The [parental control trial](../targets/gl-mt3000/board_parent.rs) checks
+the empty starting configuration, factory dependencies and service state.
+It enables the scheduler, adds a fixed drop group for a synthetic client,
+renames it and removes only that trial group. Startup may clear connection
+tracking. Reloads require a separate management connection and recovery plan.
+The group uses the built-in drop rule. Category matching is untested.
+
+The [local trial](../targets/gl-mt3000/board_local.rs) owns one temporary
+dnsmasq fragment. Each transition verifies prior ownership, the exact content
+and the supervised instance. It checks syntax before requesting that procd
+replace that instance. The browser waits for a new running process. DNS may
+pause for several seconds. Verify resolution separately over SSH. Keep the
+test host until testing ends. The previous DHCP records remain in place.
+The exact retained host can seed a new sequence. Only a marker from this
+run permits moving and removing the synthetic reservation. The second
+sequence uses the factory Existing fixture ending in 22. The live LAN
+getter combines the base snapshot with the supervised fragment. It does
+not change the protected persistent DHCP configuration.
+By default the VPN server preferences only switch masquerading off with
+local access denied. The operator may select one inactive service in the
+manifest for a held board trial. The guard and privileged mediator must
+agree on the selected profile. Only fixed settings are accepted, with
+tunnel interfaces absent, no VPN server keys or peer sections, and the
+selected service inactive before and after the change. The settings
+persist and can change access on later activation. No tunnel is started. Inactive service reads use the operations mediator with a fresh
+administrator check because the broker cannot see the factory bus.
+
+The trial allows fixed preferences for inactive Tor, AdGuard Home and
+Tailscale. The separate Tailscale selection saves LAN and WAN preferences with the daemon off. Only the two
+repeater reconnect flags can change, followed by the repeater ubus reload.
+Saving the disabled time and activating the daily 03:15 reboot are separate
+operations. Activation checks the current generated jobs against the ROM
+and fixed schedules, rejects unexpected files and verifies the running
+scheduler and combined crontab after restarting the factory timer service. The screen timer uses the factory scheduler
+and verifies both generated jobs. This proves scheduling only on a device
+without a screen service. Trial getters expose only bounded preferences.
+
+The interactive profile also accepts dismissals of the two repeater tips.
+The operations mediator checks the administrator session and exclusively
+creates empty markers at the two factory paths in the sticky temporary
+directory. It rejects links, nonempty files and unsafe ownership or modes.
+This does not change wireless settings or invoke the repeater shell code.
+
+The interactive profile routes four other fixed actions through the privileged
+operations mediator, which independently checks the factory session again.
+The actions disable the LED, select USB 2.0 on an empty port, set the fan threshold
+to 70 or 71 °C with a fixed 76 °C warning and a running service check, or select the
+daily 07:00 to 22:15 or 22:16 LED schedule. The factory 70 °C request
+may include its unused 80 °C warning field. Only the start threshold reaches
+the mediator. Only fixed service scripts from
+the read-only firmware image run. The board worker cannot supply commands,
+paths, UCI assignments or arbitrary schedule strings. Successful changes
+remain in the factory configuration after the trial.
+
+Before sign-in the board profile serves the public UI translations from
+42 fixed components under the factory image's read-only i18n directory.
+Only the seven installed locale identifiers are valid. The hardware trial
+compares each language's component collection to the factory response.
+
+### Synthetic parental category
+
+The held `live-board category` trial requires the enabled empty post-test
+profile. Only the fixed gambling filter on synthetic client `02:11:22:33:44:55`
+and its Test to Edited rename are available for parental writes. The broker
+reserves fresh root-owned temporary files before the factory restart, which
+can interrupt connections. An interrupted trial can leave files or settings
+in place. The rename requires the current trial marker, matching UCI, scheduler
+and kernel tables. The domain rows must match the nonempty, duplicate-free list in the
+factory-generated rule, including the fixed action and reference count.
+The broker compares these locally and never sends domains to the worker.
+These checks establish kernel state. Client traffic filtering needs a separate test.
+
+### Physical input checks
+
+Use `live-board preflight` to compare the 15 outstanding factory inputs
+without changing service settings. This held profile disables board writes
+at the broker. The page calls separate `preflight_` methods. Their arguments
+pass through the normal validators with the relevant profile selected.
+Only read codes 130 through 135 can leave those methods. The broker checks
+the administrator session and the read-only mode. Code 130 reports a guard
+rejection. The remaining codes check initial VPN or parental service state.
+A matching initial state cannot predict a successful write. A rename requires
+a group created in the same trial and will report missing state here.
+A private WAN lease alone cannot verify a public IP.
+
+### Single-use malware protection trial
+
+Only the SSH selector `live-board malware` enables the fixed malware-only
+action. The profile excludes all other board writes. The privileged broker
+checks the administrator session, empty filter files, original firewall
+chain, active services, ROM dependencies and bundled Netify package hashes.
+It consumes the one attempt before sending a constant factory service
+request. The worker cannot select a module, function, category or path.
+The factory handler can affect DNS, traffic acceleration and firewall
+processing. DNS and Netify are trusted factory services. The DNS run
+directory must have the factory owner and permissions. A failed request
+can leave partial state. Verify the saved category, the running daemon,
+filter file and kernel chain before counting a change. Traffic enforcement
+requires a separate client check.
+
+### Upstream IPv4 observation
+
+A trusted administrator-managed gateway monitor may atomically supply
+`/tmp/run/cannotlah-nat.json` on the router. Use a root-owned regular
+file with mode 0600, one link and at most 512 bytes. The JSON fields
+are `interface` (wan or wwan), `wan` (private lease), `gateway` (private
+next hop), `public` (observed IPv4 address) and `observed_at` (Unix seconds).
+The broker accepts a sample for at most 30 seconds. It compares the lease
+to the startup snapshot, current route, next hop and interface uptime on
+each read. No observation is inferred from a private address. The panel
+cannot populate the record or contact an external observer. No upstream
+monitor is installed by the trial. The file owner vouches for its source.

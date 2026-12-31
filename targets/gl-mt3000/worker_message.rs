@@ -3,6 +3,8 @@ use super::*;
 
 pub(super) enum Message<'a> {
     Language,
+    Board(&'a str, u8, u32),
+    Led(&'a str, Option<bool>),
     Fixed(&'a [u8]),
     Status(&'a str),
     Log(&'a str),
@@ -46,6 +48,20 @@ impl Message<'_> {
                 broker.write_all(b"F")?;
                 broker.write_all(&size.to_be_bytes())?;
                 return broker.write_all(data);
+            }
+            Self::Led(sid, state) => (
+                match state {
+                    None => b'I',
+                    Some(false) => b'B',
+                    Some(true) => b'A',
+                },
+                sid,
+                vec![],
+            ),
+            Self::Board(sid, code, group) => {
+                let mut fields = vec![code];
+                fields.extend_from_slice(&group.to_be_bytes());
+                (b'K', sid, fields)
             }
             Self::Status(sid) => (b'S', sid, vec![]),
             Self::Log(sid) => (b'G', sid, vec![]),
@@ -150,6 +166,10 @@ fn operation_bytes_are_stable() {
     for (msg, op, args) in [
         (Language, b'J', &[][..]),
         (Fixed(b"abc"), b'F', b"\x00\x03abc"),
+        (Led(sid, None), b'I', &[]),
+        (Led(sid, Some(false)), b'B', &[]),
+        (Led(sid, Some(true)), b'A', &[]),
+        (Board(sid, 1, 256), b'K', &[1, 0, 0, 1, 0]),
         (Status(sid), b'S', &[]),
         (Log(sid), b'G', &[]),
         (RouteConfig(sid), b'V', &[]),

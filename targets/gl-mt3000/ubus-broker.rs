@@ -531,7 +531,12 @@ fn sid_only_request(object: &str, method: &str, data: &[u8]) -> Option<String> {
     if object != "cannotlah"
         || !matches!(
             method,
-            "edgerouter_status" | "get_edgerouter_live" | "get_dns_rebind_live"
+            "edgerouter_status"
+                | "get_edgerouter_live"
+                | "get_dns_rebind_live"
+                | "led_read"
+                | "led_on"
+                | "led_off"
         )
     {
         return None;
@@ -857,6 +862,55 @@ fn set_shadow_language(socket: &Path, sid: &str, lang: &str) -> io::Result<bool>
         return Err(error);
     }
     Ok(true)
+}
+
+fn live_led(socket: &Path, sid: &str, state: Option<bool>) -> io::Result<Option<Value>> {
+    if env::var("CANNOTLAH_LIVE_LED").as_deref() != Ok("1") || !authenticated_root(sid)? {
+        return Ok(None);
+    }
+    let on = system_led(socket, state)?;
+    Ok(Some(if state.is_none() {
+        json!({"led_enable":on})
+    } else {
+        json!({})
+    }))
+}
+
+// The SSH trial and authenticated panel share a fixed kernel interface.
+// Recovery takes the same lock and removes the marker before restoring.
+fn system_led(socket: &Path, state: Option<bool>) -> io::Result<bool> {
+    let dir = work_dir(socket).ok_or_else(|| invalid_input("invalid LED trial"))?;
+    root_owned_dir(dir)?;
+    let lock = fs::File::open(dir.join("led.lock"))?;
+    lock.lock()?;
+    let arm = fs::symlink_metadata(dir.join("led.armed"))?;
+    if !arm.is_file() || arm.uid() != 0 || arm.mode() & 0o077 != 0 {
+        return Err(invalid_input("unarmed LED trial"));
+    }
+    let led = Path::new("/sys/class/leds/white:system");
+    if fs::read_to_string(led.join("max_brightness"))?.trim() != "1"
+        || !fs::read_to_string(led.join("trigger"))?
+            .split_whitespace()
+            .any(|s| s == "[none]")
+    {
+        return Err(invalid_input("unexpected LED mode"));
+    }
+    let brightness = led.join("brightness");
+    if let Some(on) = state {
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&brightness)?
+            .write_all(if on { b"1" } else { b"0" })?;
+    }
+    let on = match fs::read_to_string(brightness)?.trim() {
+        "1" => true,
+        "0" => false,
+        _ => return Err(invalid_data("unexpected brightness")),
+    };
+    if state.is_some_and(|expected| expected != on) {
+        return Err(invalid_data("LED readback mismatch"));
+    }
+    Ok(on)
 }
 
 fn set_live_language(socket: &Path, sid: &str, lang: &str) -> io::Result<bool> {
@@ -1611,6 +1665,22 @@ fn privileged(socket: &Path, data: &[u8]) -> io::Result<Vec<u8>> {
     let (op, sid) = data
         .split_first()
         .ok_or_else(|| invalid_data("missing operation"))?;
+    if *op == b'K' {
+        let Some((&code, raw)) = sid.split_first() else {
+            return Err(invalid_data("missing board action"));
+        };
+        let session = std::str::from_utf8(raw).map_err(invalid_data)?;
+        if !board::service_code(code)
+            && !matches!(code, 22 | 24 | 26 | 27 | 36 | 37 | 43..=45 | 47 | 49 | 51..=70 | 74..=79 | 84..=89 | 91..=94 | 96..=99 | 104..=109 | 121..=129 | 136)
+            || !valid_sid(session)
+        {
+            return Err(invalid_data("invalid board action"));
+        }
+        if board::service_code(code) {
+            return board::service_read(socket, session, code);
+        }
+        return Ok(vec![board::apply(socket, session, code)? as u8]);
+    }
     let (flags, sid) = if *op == b'T' && sid.len() >= 3 {
         sid.split_at(3)
     } else {
@@ -1756,6 +1826,7 @@ use worker_message::Message;
 #[cfg(test)]
 use worker_message::edge_route_bytes;
 
+mod board;
 mod broker_operation;
 use broker_operation::parent_call;
 
@@ -1833,6 +1904,14 @@ fn handle_child(mut stream: UnixStream, mut broker: UnixStream) -> io::Result<()
         }
     };
     eprintln!("request={object}.{method}"); // names only; never log parameters
+    if object == "cannotlah" && method == "board" {
+        let Some((sid, code, group)) = board::request(&data) else {
+            stream.write_all(br#"{"res":{"code":-32000,"data":null}}"#)?;
+            return Ok(());
+        };
+        stream.write_all(&Message::Board(&sid, code, group).call(&mut broker)?)?;
+        return Ok(());
+    }
     if object == "cannotlah" && method == "get_lang_live" {
         let request: Value = serde_json::from_slice(&data)?;
         if request.as_object().is_none_or(|map| map.len() != 3)
@@ -1874,7 +1953,12 @@ fn handle_child(mut stream: UnixStream, mut broker: UnixStream) -> io::Result<()
     if object == "cannotlah"
         && matches!(
             method.as_str(),
-            "edgerouter_status" | "get_edgerouter_live" | "get_dns_rebind_live"
+            "edgerouter_status"
+                | "get_edgerouter_live"
+                | "get_dns_rebind_live"
+                | "led_read"
+                | "led_on"
+                | "led_off"
         )
     {
         let Some(sid) = sid_only_request(&object, &method, &data) else {
@@ -1886,6 +1970,9 @@ fn handle_child(mut stream: UnixStream, mut broker: UnixStream) -> io::Result<()
         broker.set_read_timeout(Some(Duration::from_secs(12)))?;
         stream.write_all(
             &(match method.as_str() {
+                "led_read" => Message::Led(&sid, None),
+                "led_on" => Message::Led(&sid, Some(true)),
+                "led_off" => Message::Led(&sid, Some(false)),
                 "edgerouter_status" => Message::Status(&sid),
                 "get_edgerouter_live" => Message::RouteConfig(&sid),
                 _ => Message::DnsConfig(&sid),
@@ -2095,6 +2182,16 @@ fn run() -> io::Result<()> {
 }
 
 fn main() {
+    if env::args_os().len() == 2
+        && env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--trial-led-off"))
+    {
+        let result =
+            env::current_dir().and_then(|dir| system_led(&dir.join("broker.sock"), Some(false)));
+        if result.is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
     if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--fixed-route-restart")) {
         if env::args_os().count() != 2 {
             std::process::exit(1);
@@ -2505,6 +2602,9 @@ mod tests {
         for payload in [
             b"".as_slice(),
             b"Gshort",
+            b"K\x14",
+            b"K\x160123456789abcde!",
+            b"K\xff0123456789abcdef",
             b"X0123456789abcdef",
             b"T\x00\x02\x010123456789abcdef",
             b"G0123456789abcdef/extra",

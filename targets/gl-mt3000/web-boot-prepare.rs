@@ -462,6 +462,12 @@ fn prepare_files(install: &Path, runtime: &Path, suffix: &str) -> io::Result<()>
         Path::new("/usr/lib/lua/oui/rpc.lua"),
         "aa159dd603cb0ba1bf4f4b2efefa608133c9ec06e75709df2e0b3308554148b2",
     )?;
+    const CALL: &str = "M.call = function(object, method, args)";
+    oui_rpc = replace_once(
+        &oui_rpc,
+        CALL,
+        &format!("{CALL}\n{}", include_str!("rpc-guard.lua")),
+    )?;
     if !oui_rpc.contains("uci.cursor()") {
         return Err(invalid("factory RPC cursor marker missing"));
     }

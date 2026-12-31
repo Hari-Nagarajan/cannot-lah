@@ -208,11 +208,69 @@ fn observe(sid: &str, pair: &str, args: &Value) -> io::Result<Value> {
     Ok(json!({"result":result}))
 }
 
+fn rejected(sid: &str, pair: &str, args: Value, expected: i64) -> io::Result<()> {
+    let (object, method) = pair.split_once('.').unwrap();
+    let (status, body) = panel::rpc_response(URL, 7, "call", json!([sid, object, method, args]))?;
+    assert_eq!(status, 200, "{pair}");
+    assert_eq!(body["error"]["code"], expected, "{pair}");
+    assert!(body.get("result").is_none());
+    Ok(())
+}
+
 fn operations(sid: &str) -> io::Result<()> {
+    let candidate = fs::read_to_string("/mode")?.trim() == "candidate";
+    let original_led = if candidate {
+        for pair in [
+            "system.set_password",
+            "wifi.set_config",
+            "file.read",
+            "media.scan",
+            "samba.set_config",
+            "glc.get_config",
+            "unknown.get_config",
+            "plugins.install_package",
+        ] {
+            rejected(sid, pair, json!({}), -32601)?;
+        }
+        for (pair, args) in [
+            (
+                "network.set_advance_config",
+                json!({"nat_enable":1,"sip_enable":"1"}),
+            ),
+            (
+                "plugins.get_package_info",
+                json!({"package":"../etc","name":"busybox"}),
+            ),
+            (
+                "firewall.order_acl_rule",
+                json!({"id_list":["alpha","alpha"]}),
+            ),
+            ("wg-client.get_config_list", json!({"group_id":-1})),
+            ("dns.set_host", json!({"content":"invalid host"})),
+            ("timer.set_led", json!({"enable":true})),
+        ] {
+            rejected(sid, pair, args, -32602)?;
+        }
+        let forged = observe(
+            "0123456789abcdef",
+            "led.set_config",
+            &json!({"led_enable":false}),
+        )?;
+        assert!(forged.get("rpc").is_some(), "forged session accepted");
+        Some(observe(sid, "led.get_config", &json!({}))?)
+    } else {
+        None
+    };
     for line in fs::read_to_string("/cases")?.lines() {
         let (name, spec): (String, Value) = serde_json::from_str(line)?;
         let data = if let Some(getter) = spec["readback"].as_str() {
             let before = observe(sid, getter, &json!({}))?;
+            if candidate && name != "upgrade.set_config" {
+                let mut invalid = spec["args"].clone();
+                invalid["unexpected"] = json!(true);
+                rejected(sid, &name, invalid, -32602)?;
+                assert_eq!(before, observe(sid, getter, &json!({}))?, "{name}");
+            }
             let reply = observe(sid, &name, &spec["args"])?;
             let after = observe(sid, getter, &json!({}))?;
             json!({"before":before,"reply":reply,"after":after})
@@ -222,6 +280,13 @@ fn operations(sid: &str) -> io::Result<()> {
         println!("OP {name} {data}");
     }
     rpc(URL, 5, "logout", json!({"sid":sid}))?;
+    if let Some(original) = original_led {
+        let password = fs::read_to_string("/guest-password")?;
+        let fresh = login(URL, password.trim())?;
+        assert_ne!(sid, fresh);
+        assert_eq!(observe(&fresh, "led.get_config", &json!({}))?, original);
+        rpc(URL, 5, "logout", json!({"sid":fresh}))?;
+    }
     println!("AUTH logout");
     Ok(())
 }

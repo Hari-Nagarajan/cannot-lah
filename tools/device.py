@@ -7,7 +7,7 @@ import time
 
 from . import panel_trial as trial, recovery
 
-MODES = ("health", "nobody", "confined", "confined-bus", *trial.FAILURES)
+MODES = ("health", "nobody", "confined", "confined-bus", "confined-led", "confined-board", *trial.FAILURES)
 DEADLINE = 240000
 MIN_FREE_KIB = 16384
 IDENTITY = """set -eu
@@ -78,6 +78,12 @@ def exercise(mode, record):
                 "shadow_lang_forged_session=denied_no_write", "post_trial_protected_hashes=matched"]
             if mode == "nobody":
                 expected = ["challenge_fields=alg,nonce,salt", "post_trial_protected_hashes=matched"]
+            if mode == "confined-board":
+                expected.extend(["board_snapshot=17", "board_locales=7", "board_forged_session=denied_no_write",
+                                 "board_extra_fields=denied_no_write"])
+            if mode == "confined-led":
+                expected.extend(["live_led_forged_session=denied_no_write", "live_led_change=verified",
+                                 "live_led_held=verified", "live_led_restored=yes", "live_led_service=running"])
             if mode == "confined-bus":
                 expected.append("bus_window=")
             record["expected_exit"] = 97 if mode in MARKERS else 0

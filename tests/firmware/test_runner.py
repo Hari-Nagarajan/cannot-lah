@@ -51,14 +51,17 @@ END 60001 1 2
 
     def test_parity_blocks_release(self):
         with self.assertRaisesRegex(SystemExit, "network.get_available_address_list"):
-            require_parity([])
+            require_parity([], ["network.get_available_address_list"])
+        with self.assertRaisesRegex(SystemExit, "1 dispatch-only"):
+            require_parity(["unknown.method"])
 
     def test_known_failure_is_specific(self):
         output = self.output.replace('READ led.get_config {"led_enable":true}',
                                      'HTTP network.get_available_address_list 500')
         expected = {"network.get_available_address_list": {}}
         handlers = {"led.get_config": "lua"}
-        self.assertEqual(validate("candidate", output, expected, handlers), {})
+        with self.assertRaises(ValueError):
+            validate("candidate", output, expected, handlers)
         with self.assertRaises(ValueError):
             validate("candidate", output.replace("500", "403"), expected, handlers)
 

@@ -85,6 +85,7 @@ http {
   access_log off;
   lua_package_path "/vm/?.lua;/usr/lib/lua/?.lua;;";
   include /etc/nginx/mime.types;
+  lua_shared_dict panel_shadow 1m;
   lua_shared_dict shmem 12k;
   lua_shared_dict nonces 16k;
   lua_shared_dict sessions 16k;
@@ -136,8 +137,16 @@ cp /fw/etc/config/uhttpd /before-uhttpd
 cp /fw/etc/config/upgrade /before-upgrade
 if [ "$(cat /mode)" = candidate ]; then cp /fw/www/cgi-bin/luci /before-luci; fi
 cp /fw/etc/nginx/conf.d/gl.conf /before-nginx-gl
+# Check the entire underlying config tree independently of the shadow API.
+config_snapshot() {
+    (cd /fw/etc/config && find . -type f -exec sha256sum {} \; | sort)
+}
+config_snapshot > /config-before
+test -s /config-before
 chroot /fw /panel
 if [ "$(cat /mode)" = candidate ]; then
+    config_snapshot > /config-after
+    cmp /config-before /config-after
     cmp /before-ui /fw/etc/config/oui-httpd
     cmp /before-dhcp /fw/etc/config/dhcp
     cmp /before-edge /fw/etc/config/edgerouter
@@ -185,6 +194,8 @@ if [ "$(cat /mode)" = candidate ] && [ "$(cat /profile)" != operations ]; then
     restart_stage=exercising_restarted_panel
     chroot /fw /panel > /fw/tmp/panel-after-restart.log
     restart_stage=comparing_files_after_restart
+    config_snapshot > /config-after
+    cmp /config-before /config-after
     cmp /before-ui /fw/etc/config/oui-httpd
     cmp /before-dhcp /fw/etc/config/dhcp
     cmp /before-edge /fw/etc/config/edgerouter

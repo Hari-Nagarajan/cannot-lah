@@ -182,7 +182,7 @@ class Workflow(unittest.TestCase):
                 ("tools/verify.py", '["make", "coverage"],', ""),
                 ("tools/mutations.py", '"test_health"', '"test_other"'),
                 ("tools/targets.json", '"web-worker-test": 3', '"web-worker-test": 0'),
-                ("tests/firmware/run.py", "matched < 73", "matched < 72"),
+                ("tests/firmware/run.py", "matched < 145", "matched < 144"),
                 ("tests/cli.rs", "#[test]", "#[ignore]"),
                 ("tools/test_repository.py", "    def test_format", "    @unittest.skip('x')\n    def test_format")]:
             text = Path(name).read_text()
