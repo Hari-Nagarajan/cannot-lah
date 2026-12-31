@@ -14,7 +14,7 @@ AI coding agents make it economical for the community to build a sandbox
 profile once per model and firmware version and share it with everyone
 running that build.
 
-[Quickstart](#quickstart) · [How it works](#how-cannotlah-works) · [Rule examples](#rule-examples) · [Project scope](#project-scope) · [Development](DEVELOPMENT.md)
+[Quickstart](#quickstart) · [How it works](#how-cannotlah-works) · [64 CVEs](#interactive-cve-examples) · [Rule examples](#rule-examples) · [Project scope](#project-scope) · [Development](DEVELOPMENT.md)
 
 ## How CannotLah works
 
@@ -55,6 +55,17 @@ uploaded files and downloads of private files. Those four actions appear
 in [eight reported vulnerabilities](docs/impact-coverage.md#router-results).
 Reading the time zone list took [31 microseconds longer](docs/testing.md#performance)
 per request on average, an increase of **0.8%**.
+
+## Interactive CVE examples
+
+[Explore 64 CVEs](https://cannot-lah.github.io/attack-path.html#cves) across the [46 GL.iNet reports and 18 cross-vendor reports](docs/impact-coverage.md).
+Search by CVE number, vendor or component, or use the arrows to browse four at a time.
+Switch between **Attack path** and **Normal request**, then select **Router cutaway**
+to follow the same request through the model. Copy the page URL to share a CVE.
+
+For example, compare the [OpenVPN import](https://cannot-lah.github.io/attack-path.html#cves/CVE-2026-11406)
+and [Cisco IOS XE account creation](https://cannot-lah.github.io/attack-path.html#cves/CVE-2023-20198)
+examples. The first checks profile data. The second checks who can create an account.
 
 ## Rule examples
 

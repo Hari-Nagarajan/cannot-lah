@@ -1,7 +1,12 @@
 # CVEs by impact
 
 The same restriction can block an action shared by several vulnerabilities.
-These 46 reports group into 13 types of impact.
+The [interactive catalog](https://cannot-lah.github.io/attack-path.html#cves) covers 64 CVEs. Search by ID, vendor or
+component. Each entry opens in the attack diagram and the router cutaway.
+Select the CVE number under the heading to read the public record.
+
+The GL.iNet inventory groups 46 reports into 13 types of impact.
+The [cross-vendor examples](#cross-vendor-examples) cover 18 more reports.
 
 ## Router results
 
@@ -28,3 +33,30 @@ linked to eight CVEs. [See the tests](testing.md#web-panel).
 | Gain privileges or access restricted services | [CVE-2023-50921](https://nvd.nist.gov/vuln/detail/CVE-2023-50921), [CVE-2024-45260](https://nvd.nist.gov/vuln/detail/CVE-2024-45260), [CVE-2026-11505](https://nvd.nist.gov/vuln/detail/CVE-2026-11505), [CVE-2026-156898](https://nvd.nist.gov/vuln/detail/CVE-2026-156898) |
 | Read, change or delete files without permission | [CVE-2024-27356](https://nvd.nist.gov/vuln/detail/CVE-2024-27356), [CVE-2024-45259](https://nvd.nist.gov/vuln/detail/CVE-2024-45259), [CVE-2025-25685](https://nvd.nist.gov/vuln/detail/CVE-2025-25685), [CVE-2026-19979](https://nvd.nist.gov/vuln/detail/CVE-2026-19979) |
 | Corrupt plugin service memory | [CVE-2025-2851](https://nvd.nist.gov/vuln/detail/CVE-2025-2851) |
+
+
+## Cross-vendor examples
+
+Select a component to open its diagram. The control column names the
+defense illustrated in the comparison.
+
+| Vendor | Component | Public record | Control |
+| --- | --- | --- | --- |
+| Cisco | [IOS XE accounts](https://cannot-lah.github.io/attack-path.html#cves/CVE-2023-20198) | [CVE-2023-20198](https://nvd.nist.gov/vuln/detail/CVE-2023-20198) | Admin session |
+| Cisco | [IOS XE web commands](https://cannot-lah.github.io/attack-path.html#cves/CVE-2023-20273) | [CVE-2023-20273](https://nvd.nist.gov/vuln/detail/CVE-2023-20273) | Fixed operations |
+| Tenda | [N300 admin pages](https://cannot-lah.github.io/attack-path.html#cves/CVE-2023-4498) | [CVE-2023-4498](https://nvd.nist.gov/vuln/detail/CVE-2023-4498) | Page access |
+| TOTOLINK | [X5000R Telnet](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-13184) | [CVE-2025-13184](https://nvd.nist.gov/vuln/detail/CVE-2025-13184) | Service policy |
+| Cisco | [RV web interface](https://cannot-lah.github.io/attack-path.html#cves/CVE-2022-20842) | [CVE-2022-20842](https://nvd.nist.gov/vuln/detail/CVE-2022-20842) | Request validation |
+| Cisco | [RV web filter](https://cannot-lah.github.io/attack-path.html#cves/CVE-2022-20827) | [CVE-2022-20827](https://nvd.nist.gov/vuln/detail/CVE-2022-20827) | Fixed updater |
+| Cisco | [RV provisioning](https://cannot-lah.github.io/attack-path.html#cves/CVE-2022-20841) | [CVE-2022-20841](https://nvd.nist.gov/vuln/detail/CVE-2022-20841) | Provisioning schema |
+| DrayTek | [Vigor CGI parser](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-10547) | [CVE-2025-10547](https://nvd.nist.gov/vuln/detail/CVE-2025-10547) | Argument checks |
+| Zyxel | [EX3510-B0 UPnP](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-13942) | [CVE-2025-13942](https://nvd.nist.gov/vuln/detail/CVE-2025-13942) | UPnP action list |
+| TP-Link | [ER605 PPTP login](https://cannot-lah.github.io/attack-path.html#cves/CVE-2024-5227) | [CVE-2024-5227](https://nvd.nist.gov/vuln/detail/CVE-2024-5227) | Username handling |
+| TP-Link | [ER605 DHCPv6 client](https://cannot-lah.github.io/attack-path.html#cves/CVE-2024-1179) | [CVE-2024-1179](https://nvd.nist.gov/vuln/detail/CVE-2024-1179) | Option length |
+| ASUS | [Firmware upload](https://cannot-lah.github.io/attack-path.html#cves/CVE-2024-3912) | [CVE-2024-3912](https://nvd.nist.gov/vuln/detail/CVE-2024-3912) | Update authority |
+| TP-Link | [Archer configuration](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-6982) | [CVE-2025-6982](https://nvd.nist.gov/vuln/detail/CVE-2025-6982) | Device credentials |
+| TP-Link | [Aginet web access](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-30237) | [CVE-2025-30237](https://nvd.nist.gov/vuln/detail/CVE-2025-30237) | Session check |
+| TP-Link | [Aginet user roles](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-30238) | [CVE-2025-30238](https://nvd.nist.gov/vuln/detail/CVE-2025-30238) | Role check |
+| TP-Link | [Aginet key storage](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-30239) | [CVE-2025-30239](https://nvd.nist.gov/vuln/detail/CVE-2025-30239) | Key isolation |
+| TP-Link | [Aginet USB sharing](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-30240) | [CVE-2025-30240](https://nvd.nist.gov/vuln/detail/CVE-2025-30240) | Share boundary |
+| TP-Link | [Aginet web commands](https://cannot-lah.github.io/attack-path.html#cves/CVE-2025-30241) | [CVE-2025-30241](https://nvd.nist.gov/vuln/detail/CVE-2025-30241) | Typed settings |

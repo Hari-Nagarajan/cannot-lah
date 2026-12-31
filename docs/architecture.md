@@ -459,6 +459,20 @@ and bounds the run. After an interruption, wait for the timeout and check the pr
 and directory from a fresh SSH session. Remove only confirmed test leftovers.
 Leave unrelated services running.
 
+## Interactive CVE catalog
+
+The [diagram](attack-path.html) uses the same request and outcome data in
+both views. The four featured examples link to the corresponding test results
+or RPC policy. The other 60 entries pair the reported impact with a model
+of a defensive control. The [impact inventory](impact-coverage.md) groups
+the reports and links to their public records.
+
+Each entry supplies an attack path and a normal request. In the cutaway,
+the selected path targets storage, execution or service dispatch.
+A rejected request stops at the control. An accepted request reaches the
+target and returns a response. The URL fragment `#cves/CVE-2023-20198`
+selects one report. The `#rules` fragment opens the nine rule examples.
+
 ## Backlog rule functions
 
 The [rule functions](../tools/backlog_rules.py) return decisions for all nine
