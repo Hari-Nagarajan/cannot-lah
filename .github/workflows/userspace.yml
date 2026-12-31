@@ -11,7 +11,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - run: python3 -B tools/scanner.py install
-      - run: rustup show active-toolchain
+      - name: Keep the pinned Rust toolchain in temporary test directories
+        run: |
+          toolchain=$(rustup show active-toolchain)
+          echo "RUSTUP_TOOLCHAIN=${toolchain%% *}" >> "$GITHUB_ENV"
       - run: rustup target add aarch64-unknown-linux-musl
       - run: cargo fetch --locked
       - run: rustup component add llvm-tools-preview
