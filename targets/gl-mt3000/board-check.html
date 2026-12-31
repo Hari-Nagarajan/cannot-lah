@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GL-MT3000 trial</title>
+<style>
+#trial {position:fixed;top:10px;left:10px;right:10px;max-width:540px;max-height:82vh;overflow:auto;
+ background:#fff;color:#14343b;z-index:9999;padding:14px;border:2px solid #176362;
+ border-radius:12px;font:15px/1.5 system-ui;box-shadow:0 8px 32px #10282b33}
+#trial summary {font-weight:650;cursor:pointer}
+#trial button {padding:8px;margin:3px;border:1px solid #196361;border-radius:6px;background:#edf9f7;color:#123b39;cursor:pointer}
+#trial output {display:block;white-space:pre-line;margin:8px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<details id="trial">
+<summary>GL-MT3000 · Live checks</summary>
+<p>Sign in through the panel first. Each write changes this router. Settings stay in place after the trial.</p>
+<section id="reads"></section>
+<p>Live writes</p>
+<section id="writes"></section>
+<output id="result" aria-live="polite"></output>
+</details>
+<script src="/js/app.df46d5a0.js"></script>
+<script>
+(() => {
+  const malwareTrial = false
+  const preflight = false
+  const status = document.getElementById('result')
+  function control(area, title, action) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = title
+    document.getElementById(area).append(button)
+    button.onclick = async () => {
+      const buttons = document.querySelectorAll('#trial button')
+      buttons.forEach(b => { b.disabled = true })
+      status.textContent = 'Checking…'
+      try {
+        status.textContent = await action()
+      } catch {
+        status.textContent = 'Unconfirmed. Check sign-in and router state.'
+      } finally {
+        buttons.forEach(b => { b.disabled = false })
+      }
+    }
+  }
+  async function call(object, method, args = {}) {
+    const reply = await window.$request('call', ['sid', object, method, args])
+    if (!reply || typeof reply !== 'object' || reply.err_code || reply.err_msg) throw Error()
+    return reply
+  }
+  const hidden = [
+    ['ovpn-server','get_setting','masq','boolean'],
+    ['wg-server','get_setting','masq','boolean'],
+    ['wg-server','get_peer_list','peers','list'],
+    ['repeater','get_config','dfs_support','boolean'],
+    ['lan','get_static_bind_list','static_bind_list','list'],
+    ['plugins','get_config','source','list'],
+    ['plugins','get_repository_status','count_all','number'],
+    ['ddns','get_status','status','number'],
+    ['zerotier','get_status',null,'empty'],
+    ['network','get_available_address_list','wan_ip','list']
+  ]
+  control('reads','Check ten status reads',async () => {
+    const lines = []
+    for (const [obj, method, key, kind] of hidden) {
+      let ok = false
+      try {
+        const data = await call(obj, method)
+        if (method==='get_available_address_list') {
+          lines.push(obj+'.'+method+(Array.isArray(data.pub_ip) && data.pub_ip.length===1 &&
+            typeof data.pub_ip[0]==='string' && Array.isArray(data.wan_ip) && data.wan_ip.length===1
+            ? (data.wan_ip.includes(data.pub_ip[0]) ? ' · direct address present' : ' · upstream address observed')
+            : ' · public IP unavailable'))
+          continue
+        }
+        ok = kind === 'empty' ? Object.keys(data).length === 0 :
+          kind === 'list' ? Array.isArray(data[key]) || (data[key] && Object.keys(data[key]).length === 0) :
+          typeof data[key] === kind
+      } catch {}
+      lines.push(obj + '.' + method + (ok ? ' · reply matched' : ' · unconfirmed'))
+    }
+    return lines.join('\n')
+  })
+  if (preflight) {
+    document.querySelector('#trial summary').textContent='GL-MT3000 · Read-only checks'
+    document.querySelector('#trial p').textContent='Sign in first. These checks cannot apply settings.'
+    document.querySelector('#trial p:last-of-type').remove()
+    const probes = {
+  "black_white_list.set_config": {
+    "mode": "white",
+    "mac": [
+      "02:11:22:33:44:55"
+    ]
+  },
+  "ddns.set_config": {
+    "enable_ddns": true
+  },
+  "dpi.set_content_protection": {
+    "enable": true,
+    "app_list": [],
+    "category_list": [
+      "malware"
+    ]
+  },
+  "firewall.add_port_forward": {
+    "name": "Test",
+    "proto": "tcp",
+    "dest": "lan",
+    "src": "wan",
+    "dest_port": "80",
+    "src_dport": "8081",
+    "enabled": true,
+    "dest_ip": "192.168.8.45"
+  },
+  "firewall.set_dmz": {
+    "enabled": true,
+    "priority": true,
+    "dest_ip": "192.168.8.88"
+  },
+  "firewall.set_port_forward": {
+    "name": "New",
+    "proto": "tcp",
+    "dest": "lan",
+    "src": "wan",
+    "dest_port": "80",
+    "src_dport": "8081",
+    "enabled": true,
+    "dest_ip": "192.168.8.45",
+    "id": "web"
+  },
+  "firewall.set_wan_access": {
+    "enable_https": false,
+    "enable_ping": true,
+    "enable_ssh": false,
+    "enable_whitelist": false,
+    "whitelist": []
+  },
+  "ipv6.set_ipv6": {
+    "enable": true,
+    "lan_mode": "nat6",
+    "lan_dns_mode": true
+  },
+  "network.set_advance_config": {
+    "nat_enable": 1,
+    "sip_enable": 1
+  },
+  "ovpn-server.set_setting": {
+    "local_access": true,
+    "masq": false
+  },
+  "parental-control.add_group": {
+    "name": "Test",
+    "macs": [
+      "02:11:22:33:44:55"
+    ],
+    "schedules_enabled": false,
+    "schedules_days": "everyday",
+    "schedules": [],
+    "apps": [],
+    "blacklist": [],
+    "category": [
+      "gambling"
+    ],
+    "enable": true,
+    "enabled": true
+  },
+  "parental-control.set_group": {
+    "name": "Edited",
+    "macs": [
+      "02:11:22:33:44:55"
+    ],
+    "schedules_enabled": false,
+    "schedules_days": "everyday",
+    "schedules": [],
+    "apps": [],
+    "blacklist": [],
+    "category": [
+      "gambling"
+    ],
+    "enable": true,
+    "enabled": true,
+    "id": "group1234567"
+  },
+  "plugins.set_config": {
+    "source": [
+      {
+        "name": "lab",
+        "system": false,
+        "url": "http://packages.invalid/testing"
+      }
+    ]
+  },
+  "tailscale.set_config": {
+    "enabled": false,
+    "wan_enabled": true,
+    "lan_enabled": true,
+    "masq": true
+  },
+  "wg-server.set_setting": {
+    "local_access": true,
+    "masq": false,
+    "client_to_client": true
+  }
+}
+    control('reads','Check 15 factory inputs without writing',async () => {
+      const lines=[]
+      for (const [key,args] of Object.entries(probes)) {
+        const [obj,method]=key.split('.')
+        try {
+          const r=await call(obj,'preflight_'+method,args)
+          if (r.changed!==false || !['guard rejected','initial state matched','initial state missing'].includes(r.check)) throw Error()
+          lines.push(key+' · '+r.check)
+        } catch { lines.push(key+' · unconfirmed') }
+      }
+      return lines.join('\n')
+    })
+    return
+  }
+  function setting(title, object, setter, args, getter, matches) {
+    control('writes',title,async () => {
+      await call(object, setter, args)
+      if (!matches(await call(object, getter))) throw Error()
+      return title + ' · readback matched'
+    })
+  }
+  if (malwareTrial) {
+    document.querySelector('#trial p').textContent='The malware filter can interrupt DNS and network traffic. The change persists.'
+    setting('Enable malware-only protection','dpi','set_content_protection',
+    {enable:true,app_list:[],category_list:['malware']},'get_content_protection',
+    r => r.enable===true && r.category_list.length===1 && r.category_list[0]==='malware' &&
+      r.app_list && Object.keys(r.app_list).length===0)
+    return
+  }
+  setting('Set fan start to 71 °C','fan','set_config',{temperature:71},'get_config',
+    r => r.temperature===71 && r.warn_temperature===76)
+  setting('Save factory fan request at 70 °C','fan','set_config',{temperature:70,warn_temperature:80},'get_config',
+    r => r.temperature===70 && r.warn_temperature===76)
+  setting('Dismiss both repeater tips','repeater','set_channel_prompt',
+    {chan_prompt_en:false,popup_prompt_en:false},'get_channel_prompt',
+    r => r.chan_prompt_en === false && r.popup_prompt_en === false)
+  setting('Keep collection off · save weekly interval','flow_statistics','set_statistics_rule',
+    {enable:false,type:1,time:'week'},'get_statistics_rule',
+    r => r.enable === false && r.time === 'week' && r.type === 'app')
+  setting('Keep SQM off · save 42 up and 55 down (Mbps)','sqm','set_config',
+    {enable:false,upload:42,download:55,qdisc:'cake'},'get_config',
+    r => r.enable === false && r.upload === 42 && r.download === 55 && r.qdisc === 'cake')
+  setting('Keep QoS off · save 23 up and 42 down','dpi','set_qos',
+    {enable:false,upload:'23',download:'42',mode:'1',high:['game'],middle:[],low:[]},'get_qos',
+    r => r.enable === false && r.upload === '23' && r.download === '42' && r.mode === '1' &&
+      r.middle.length === 8 && r.middle.includes('game') && !Object.keys(r.high).length && !Object.keys(r.low).length)
+  for (const [label, object, id] of [['OpenVPN','ovpn-client',24621],['WireGuard','wg-client',4621]]) {
+    const matches = expected => data => {
+      if (!Array.isArray(data.groups)) return false
+      const rows = data.groups.filter(r => r.group_id === id)
+      return expected ? rows.length === 1 && rows[0].group_name === expected : rows.length === 0
+    }
+    setting(label + ' · create empty Lab group',object,'add_group',
+      {group_name:'Lab'},'get_group_list',matches('Lab'))
+    setting(label + ' · rename Lab to Changed',object,'set_group',
+      {group_name:'Changed',group_id:id},'get_group_list',matches('Changed'))
+    setting(label + ' · remove empty Changed group',object,'remove_group',
+      {group_id:id},'get_group_list',matches(null))
+  }
+  const rules = [
+    ['Reject WAN TCP to .44 port 8081','add_rule',{"name":"Test","src":"wan","dest":"lan","dest_ip":"192.168.8.44","dest_port":"8081","proto":"tcp","enabled":true,"target":"REJECT"},'get_trial_rejects',["Test"]],
+    ['Move rejection to .24 port 8082','set_rule',{"id":"lab","name":"Changed","src":"wan","dest":"lan","dest_ip":"192.168.8.24","dest_port":"8082","proto":"tcp","enabled":true,"target":"REJECT"},'get_trial_rejects',["Changed"]],
+    ['Remove test rejection','remove_rule',{"id":"lab"},'get_trial_rejects',[]],
+    ['Reject .45 to test address','add_acl_rule',{"name":"Temporary","proto":"tcp","family":"ipv4","dest":"wan","dest_ip":["192.0.2.1"],"dest_port":"80","src":"lan","src_ip":["192.168.8.45"],"src_port":"","enabled":true,"target":"REJECT"},'get_trial_acl',["Temporary"]],
+    ['Reject .11 to test address','add_acl_rule',{"name":"Beta","proto":"tcp","family":"ipv4","dest":"wan","dest_ip":["192.0.2.1"],"dest_port":"80","src":"lan","src_ip":["192.168.8.11"],"src_port":"","enabled":true,"target":"REJECT"},'get_trial_acl',["Temporary", "Beta"]],
+    ['Move Beta before Alpha','order_acl_rule',{"id_list":["beta","alpha"]},'get_trial_acl',["Beta", "Temporary"]],
+    ['Rename Alpha to Edited','edit_acl_rule',{"name":"Edited","proto":"tcp","family":"ipv4","dest":"wan","dest_ip":["192.0.2.1"],"dest_port":"80","src":"lan","src_ip":["192.168.8.45"],"src_port":"","enabled":true,"target":"REJECT","id":"alpha"},'get_trial_acl',["Beta", "Edited"]],
+    ['Remove Beta','delete_acl_rule',{"id":"beta"},'get_trial_acl',["Edited"]],
+    ['Save disabled Web on 8000','add_port_forward',{"name":"CLWeb","proto":"tcp","dest":"lan","src":"wan","dest_port":"80","src_dport":"8000","enabled":false,"dest_ip":"192.168.8.45"},'get_trial_redirects',["CLWeb"]],
+    ['Save disabled Forward on 8001','add_port_forward',{"name":"CLForward","proto":"tcp","dest":"lan","src":"wan","dest_port":"80","src_dport":"8001","enabled":false,"dest_ip":"192.168.8.45"},'get_trial_redirects',["CLWeb", "CLForward"]],
+    ['Move Forward before Web','order_port_forward',{"id_list":["test","web"]},'get_trial_redirects',["CLForward", "CLWeb"]],
+    ['Edit disabled Web to New on 8081','set_port_forward',{"name":"CLNew","proto":"tcp","dest":"lan","src":"wan","dest_port":"80","src_dport":"8081","enabled":false,"dest_ip":"192.168.8.45","id":"web"},'get_trial_redirects',["CLForward", "CLNew"]],
+    ['Remove disabled Forward','remove_port_forward',{"id":"test"},'get_trial_redirects',["CLNew"]],
+  ]
+  for (const [title, method, args, getter, expected] of rules) {
+    setting(title, 'firewall', method, args, getter, r =>
+      expected.length === 0 ? r.count === 0 && r.trial_rules && Object.keys(r.trial_rules).length === 0 :
+      Array.isArray(r.trial_rules) && r.trial_rules.length === expected.length &&
+      r.trial_rules.every((row,i) => row.name === expected[i] &&
+        (getter === 'get_trial_redirects' ? row.enabled === false : row.target === 'REJECT')))
+  }
+  control('reads','Check inactive service preferences',async () => {
+    const tor = await call('tor','get_trial_config')
+    const ad = await call('adguardhome','get_trial_config')
+    const ts = await call('tailscale','get_trial_config')
+    if (tor.enable !== false || tor.manual !== true || Object.keys(tor.countries).length ||
+        ad.enabled !== false || ad.dns_enabled !== true || ts.enabled !== false ||
+        typeof ts.lan_enabled !== 'boolean' || ts.lan_enabled !== ts.wan_enabled || ts.masq !== true) throw Error()
+    return 'Check inactive service preferences · readback matched'
+  })
+  for (const [obj,title,args] of [
+    ['ovpn-server','Save local access for inactive OpenVPN server',{local_access:true,masq:false}],
+    ['wg-server','Save local and peer access for inactive WireGuard server',{local_access:true,masq:false,client_to_client:true}],
+    ['ovpn-server','Disable OpenVPN server masquerading',{local_access:false,masq:false}],
+    ['wg-server','Disable WireGuard server masquerading',{local_access:false,masq:false,client_to_client:false}]
+  ]) setting(title,obj,'set_setting',args,'get_setting',r => Object.keys(args).every(k => r[k] === args[k]))
+  const mac = '02:11:22:33:44:55'
+  const fixture = '02:11:22:33:44:22'
+  for (const [stage,title,obj,op,args,ip,name] of [
+    [84,'Resolve lab.invalid to 192.0.2.1','dns','set_host',{content:'127.0.0.1 localhost\n192.0.2.1 lab.invalid\n'},'',''],
+    [121,'Reserve .22 for Existing','lan','add_static_bind',{mac:fixture,ip:'192.168.8.22',name:'Existing'},'192.168.8.22','Existing'],
+    [122,'Move Existing to .23 as Changed','lan','set_static_bind',{mac:fixture,old_mac:fixture,ip:'192.168.8.23',name:'Changed'},'192.168.8.23','Changed'],
+    [123,'Remove Changed reservation ending 22','lan','remove_static_bind',{mac:fixture,mode:0},'',''],
+    [85,'Reserve .45 for lab','lan','add_static_bind',{mac,ip:'192.168.8.45',name:'lab'},'192.168.8.45','lab'],
+    [86,'Move lab to .23 as Changed','lan','set_static_bind',{mac,old_mac:mac,ip:'192.168.8.23',name:'Changed'},'192.168.8.23','Changed'],
+    [87,'Remove trial reservation','lan','remove_static_bind',{mac,mode:0},'','']
+  ]) control('writes',title,async () => {
+    await call(obj,op,args)
+    for (let i=0;i<16;i++) {
+      const r = await call('dns','get_trial_records')
+      if (r.ready === true && r.stage === stage && r.host === 'lab.invalid' && r.address === '192.0.2.1' &&
+          r.reservation === ip && r.name === name) {
+        if (obj === 'lan') {
+          const saved = await call('lan','get_static_bind_list')
+          const found = saved.static_bind_list.filter(row => row.mac === args.mac)
+          if (ip ? found.length !== 1 || found[0].ip !== ip || found[0].tag !== name : found.length !== 0) throw Error()
+        }
+        return title + ' · readback matched'
+      }
+      await new Promise(resolve => setTimeout(resolve,500))
+    }
+    throw Error()
+  })
+  const category = {apps:[],blacklist:[],category:['gambling'],enable:true,enabled:true,macs:[mac],schedules:[],schedules_days:'everyday',schedules_enabled:false}
+  for (const [op,args] of [
+    ['add_group',{...category,name:'Test'}],
+    ['set_group',{...category,name:'Edited',id:'group1234567'}]
+  ]) setting('Gambling filter for synthetic client · '+args.name,'parental-control',op,args,'get_config',r => {
+    const g=r.groups[0]
+    return r.enable === true && r.groups.length===1 && g.id==='group1234567' && g.name===args.name &&
+      g.enabled===true && g.macs.length===1 && g.macs[0]===mac && g.category.length===1 &&
+      g.category[0]==='gambling' && !g.apps.length && !g.blacklist.length &&
+      g.schedules_enabled===false && g.schedules_days==='everyday'
+  })
+  const restricted = {enabled:true,macs:[mac],default_rule:'drop',schedules_enabled:false,schedules_days:'everyday'}
+  for (const [title,op,args,name] of [
+    ['Enable parental controls with no groups','set_config',{enable:true},''],
+    ['Block synthetic client in Test','add_group',{...restricted,name:'Test'},'Test'],
+    ['Rename Test to Edited','set_group',{...restricted,id:'group1234567',name:'Edited'},'Edited'],
+    ['Remove synthetic client group','remove_group',{id:'group1234567'},'']
+  ]) setting(title,'parental-control',op,args,'get_trial_groups',r =>
+    r.enable === true && (name ? r.count === 1 && r.groups[0].id === 'group1234567' &&
+    r.groups[0].name === name && r.groups[0].default_rule === 'drop' && r.groups[0].macs[0] === mac : r.count === 0))
+  setting('Save disabled DMZ for .88','firewall','set_dmz',
+    {enabled:false,priority:true,dest_ip:'192.168.8.88'},'get_trial_dmz',r => r.enabled === false && r.dest_ip === '192.168.8.88')
+  setting('Drop WAN SSH HTTPS and ping','firewall','set_wan_access',
+    {enable_https:false,enable_ping:false,enable_ssh:false,enable_whitelist:false,whitelist:[]},'get_trial_wan',
+    r => r.ssh === false && r.https === false && r.ping === false)
+  setting('Enable LAN multicast snooping and IGMPv2','igmp','set_config',
+    {enable:true,version:2},'get_trial_config',r => r.enable === true && r.version === 2)
+  setting('Block synthetic MAC ending 56','black_white_list','set_config',
+    {mode:'black',mac:['02:11:22:33:44:56']},'get_trial_config',r => r.mode === 'black' && r.mac === '02:11:22:33:44:56')
+  setting('Set live failover detection to one second','kmwan','set_sensitivity',
+    {sensitivity:{level:'high',val:1}},'get_trial_sensitivity',
+    r => r.sensitivity.level === 'high' && r.sensitivity.val === 1)
+  for (const [title,obj,method,args,getter,check,apply] of [
+    ['Reapply disabled IPv6 default','ipv6','set_ipv6',{enable:false,lan_mode:'nat6',lan_dns_mode:true},
+      'get_trial_config',r => r.enable === false && r.lan_mode === 'nat6' && r.lan_dns_mode === true,true],
+    ['Reapply disabled full-cone NAT and SIP','network','set_advance_config',{nat_enable:0,sip_enable:0},
+      'get_trial_advance',r => r.nat_enable === 0 && r.sip_enable === 0,true],
+    ['Check unchanged DPI preferences','dpi','set_content_protection',
+      {enable:false,app_list:[],category_list:['gambling','adult','malware']},
+      'get_trial_protection',r => r.enable === false && String(r.category_list) === 'gambling,adult,malware',false],
+    ['Check inactive DDNS','ddns','set_config',{enable_ddns:false},
+      'get_trial_config',r => r.enable_ddns === false && r.provider_contacted === false,false],
+    ['Check empty custom package sources','plugins','set_config',{source:[]},
+      'get_trial_feeds',r => r.custom_count === 0,false]
+  ]) control(apply ? 'writes' : 'reads',title,async () => {
+    const reply = await call(obj,method,args)
+    if (reply.changed !== false || reply.trial_outcome !== (apply ? 'reapplied' : 'already_matches') ||
+        !check(await call(obj,getter))) throw Error()
+    return title + ' · readback matched · ' + (apply ? 'reapplied' : 'already matched, no write')
+  })
+  setting('Tor off · manual selection','tor','set_config',
+    {enable:false,manual:true,countries:['de']},'get_trial_config',r => r.enable === false && r.manual === true && Object.keys(r.countries).length === 0)
+  setting('AdGuard Home off · save DNS preference','adguardhome','set_config',
+    {enabled:false,dns_enabled:true},'get_trial_config',r => r.enabled === false && r.dns_enabled === true)
+  setting('Save LAN and WAN preferences with Tailscale off','tailscale','set_config',
+    {enabled:false,lan_enabled:true,wan_enabled:true,masq:true},'get_config',
+    r => r.enabled === false && r.lan_enabled === true && r.wan_enabled === true && r.masq === true)
+  setting('Tailscale off · save masquerading without LAN or WAN access','tailscale','set_config',
+    {enabled:false,lan_enabled:false,wan_enabled:false,masq:true},'get_trial_config',
+    r => r.enabled === false && r.lan_enabled === false && r.wan_enabled === false && r.masq === true)
+  setting('Turn off repeater auto and smart reconnect','repeater','set_config',
+    {auto:false,smart_reconnect:false},'get_trial_config',r => r.auto === false && r.smart_reconnect === false)
+  const week = [0,1,2,3,4,5,6]
+  setting('Save disabled reboot time 03:15','timer','set_reboot',
+    {enable:false,hour:'03',min:'15',week},'get_reboot',r => r.enable === false && r.hour === '03' && r.min === '15' && String(r.week) === String(week))
+  setting('Enable daily reboot at 03:15 router time','timer','set_reboot',
+    {enable:true,hour:'03',min:'15',week},'get_reboot',r => r.enable === true && r.hour === '03' && r.min === '15' && String(r.week) === String(week))
+  setting('Schedule screen jobs 07:00 to 22:15','timer','set_screen',
+    {enable:true,turnon_hour:'07',turnon_min:'00',turnoff_hour:'22',turnoff_min:'15',week},'get_screen',
+    r => r.enable === true && r.turnon_hour === '07' && r.turnon_min === '00' && r.turnoff_hour === '22' && r.turnoff_min === '15' && String(r.week) === String(week))
+  setting('Assign LED to switch','switch-button','set_config',
+    {func:'led',sync:false},'get_config',r => r.func === 'led')
+  setting('Turn LED off','led','set_config',{led_enable:false},'get_config',r => r.led_enable === false)
+  setting('Select USB 2.0','system','set_usb_config',{protocol:'usb2.0'},'get_usb_config',r => r.protocol === 'usb2.0')
+})()
+</script>
+</body>
+</html>

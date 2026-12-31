@@ -169,22 +169,26 @@ fn valid_operation(params: &[u8], body: &[u8]) -> bool {
     if length != body.len() {
         return false;
     }
-    let Ok(value) = serde_json::from_slice::<Value>(body) else {
-        return false;
-    };
-    let Some(map) = value.as_object() else {
-        return false;
-    };
-    if map.len() != 3
-        || map.get("object").and_then(Value::as_str) != Some("ddns")
-        || map.get("method").and_then(Value::as_str) != Some("get_config")
-    {
+    // A Value map silently merges duplicate keys. Reject ambiguous dispatch
+    // fields, including duplicates with escaped JSON names.
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Read {
+        object: String,
+        method: String,
+        args: Value,
+    }
+    // Serde also accepts positional structs. Require a JSON object.
+    if body.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
         return false;
     }
-    let Some(args) = map.get("args") else {
+    let Ok(read) = serde_json::from_slice::<Read>(body) else {
         return false;
     };
-    args.as_object().is_some_and(|v| v.is_empty()) || args.as_array().is_some_and(|v| v.is_empty())
+    read.object == "ddns"
+        && read.method == "get_config"
+        && (read.args.as_object().is_some_and(|v| v.is_empty())
+            || read.args.as_array().is_some_and(|v| v.is_empty()))
 }
 
 fn request(stream: &mut UnixStream) -> io::Result<(u16, bool)> {
@@ -361,7 +365,7 @@ fn run_fixed_config(socket: &Path) -> io::Result<Vec<u8>> {
         ("REQUEST_METHOD", "POST"),
         ("CONTENT_TYPE", "application/json"),
         ("REMOTE_ADDR", "127.0.0.1"),
-        ("CONTENT_LENGTH", "49"),
+        ("CONTENT_LENGTH", CONFIG_BODY.len().to_string().as_str()),
     ] {
         command.env(name, value);
     }
@@ -594,12 +598,16 @@ mod tests {
     use super::*;
 
     fn params(uri: &str) -> Vec<u8> {
+        sized_params(uri, CONFIG_BODY.len())
+    }
+
+    fn sized_params(uri: &str, size: usize) -> Vec<u8> {
         let mut out = Vec::new();
         for (name, value) in [
             ("REQUEST_METHOD", "POST"),
             ("REQUEST_URI", uri),
             ("SCRIPT_NAME", "/cgi-bin/glc"),
-            ("CONTENT_LENGTH", "49"),
+            ("CONTENT_LENGTH", size.to_string().as_str()),
         ] {
             out.push(name.len() as u8);
             out.push(value.len() as u8);
@@ -629,6 +637,28 @@ mod tests {
             &p,
             br#"{"object":"ddns","method":"get_status","args":{}}"#
         ));
+    }
+
+    #[test]
+    fn reject_ambiguous_or_unapproved_glc_calls() {
+        for body in [
+            r#"{"object":"system","object":"ddns","method":"get_config","args":{}}"#,
+            r#"{"object":"ddns","method":"set_password","m\u0065thod":"get_config","args":{}}"#,
+            r#"{"object":"ddns","method":"get_config","args":{"path":"x"},"args":[]}"#,
+            r#"{"object":"ddns","method":"get_config","args":{"cmd":"x"}}"#,
+            r#"{"object":"ddns","method":"get_config","args":{},"extra":true}"#,
+            r#"["ddns","get_config",{}]"#,
+            r#"{"object":"wifi","method":"set_config","args":{}}"#,
+            r#"{"object":"media","method":"get_config","args":{}}"#,
+            r#"{"object":"unknown","method":"get_config","args":{}}"#,
+        ] {
+            assert!(
+                !valid_operation(&sized_params("/rpc", body.len()), body.as_bytes()),
+                "{body}"
+            );
+        }
+        let read = br#"{"args":[],"method":"get_config","object":"ddns"}"#;
+        assert!(valid_operation(&sized_params("/rpc", read.len()), read));
     }
 
     #[test]

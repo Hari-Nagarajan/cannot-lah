@@ -25,7 +25,7 @@ start_helper(){
   "$transfer_dir/network-policy" --check-helper "$work" "$1"
   case "$1" in
     broker)
-      CANNOTLAH_LIVE_LANG="${live_lang:-0}" CANNOTLAH_LIVE_DNS="${live_dns:-0}" CANNOTLAH_LIVE_ROUTE="${live_route:-0}" run_helper "$work/broker" "$work/broker.sock" "$broker_uid" >>"$work/broker.log" 2>&1 &
+      CANNOTLAH_BOARD="${live_board:-0}" CANNOTLAH_BOARD_WRITE="${board_write:-0}" CANNOTLAH_PREFLIGHT="${preflight:-0}" CANNOTLAH_MALWARE="${malware_trial:-0}" CANNOTLAH_CATEGORY="${category_trial:-0}" CANNOTLAH_INACTIVE_VPN="${inactive_vpn:-none}" CANNOTLAH_LIVE_LED="${live_led:-0}" CANNOTLAH_LIVE_LANG="${live_lang:-0}" CANNOTLAH_LIVE_DNS="${live_dns:-0}" CANNOTLAH_LIVE_ROUTE="${live_route:-0}" run_helper "$work/broker" "$work/broker.sock" "$broker_uid" >>"$work/broker.log" 2>&1 &
       brokerpid=$! ;;
     stage)
       run_helper "$work/firmware-stage" "$work/stage.sock" >>"$work/stage.log" 2>&1 &
@@ -103,7 +103,93 @@ kill_trial_tree(){
   for trial_child in $(pgrep -P "$1" 2>/dev/null || :); do kill_trial_tree "$trial_child"; done
   kill -9 "$1" 2>/dev/null || true
 }
+led=/sys/class/leds/white:system
+led_watch=
+led_running(){
+  led_pid=$(ubus -S call service list '{"name":"gl_led"}' | jq -er '.gl_led.instances.gl_led | select(.running==true) | .pid')
+  [ "$led_pid" = "$(pidof gl_led)" ]
+  grep -Eq '^State:[[:space:]]+[RSD]' "/proc/$led_pid/status"
+}
+restore_led(){
+  ubus call service signal '{"name":"gl_led","instance":"gl_led","signal":18}' >/dev/null
+  (
+    flock -x 9
+    rm -f "$work/led.armed"
+    printf '1\n' > "$led/brightness"
+    [ "$(cat "$led/brightness")" = 1 ]
+  ) 9<"$work/led.lock"
+}
+start_led(){
+  led_running
+  [ "$(cat "$led/brightness")" = 1 ]
+  [ "$(cat "$led/max_brightness")" = 1 ]
+  grep -Fq '[none]' "$led/trigger"
+  : > "$work/led.lock"
+  seconds=12
+  if [ "$hold" = 1 ]; then seconds=315; fi
+  setsid sh -eu -c '
+    trap "" HUP
+    work=$1
+    left=$2
+    led=$3
+    umask 077
+    exec 9<"$work/led.lock"
+    resume(){
+      ubus call service signal "{\"name\":\"gl_led\",\"instance\":\"gl_led\",\"signal\":18}" >/dev/null
+    }
+    trap resume EXIT
+    ubus call service signal "{\"name\":\"gl_led\",\"instance\":\"gl_led\",\"signal\":19}" >/dev/null
+    : > "$work/led.armed"
+    while [ "$left" -gt 0 ] && [ ! -e "$work/led.stop" ]; do
+      sleep 1
+      left=$((left-1))
+    done
+    flock -x 9
+    rm -f "$work/led.armed"
+    echo 1 > "$led/brightness"
+    [ "$(cat "$led/brightness")" = 1 ]
+    resume
+    trap - EXIT
+    : > "$work/led.restored"
+  ' led-watch "$work" "$seconds" "$led" </dev/null >/dev/null 2>&1 &
+  led_watch=$!
+  sleep 1
+  [ -f "$work/led.armed" ]
+  kill -0 "$led_watch"
+  grep -Eq '^State:[[:space:]]+T' "/proc/$led_pid/status"
+  curl -fsS --max-time 3 -H 'glinet: 1' -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":6,"method":"call","params":["0123456789abcdef","led","set_config",{"led_enable":false}]}' -o "$work/response" http://127.0.0.1:18086/rpc
+  jq -e '.error.code == -32000' "$work/response" >/dev/null
+  grep -Fxq 'decision=denied:cannotlah.live_led' "$work/broker.log"
+  [ "$(cat "$led/brightness")" = 1 ]
+  echo live_led_forged_session=denied_no_write
+  (cd "$work" && ./broker --trial-led-off)
+  [ "$(cat "$led/brightness")" = 0 ]
+  echo live_led_change=verified
+  if [ "$hold" = 0 ]; then
+    for sample in 1 2 3 4 5; do
+      sleep 1
+      [ "$(cat "$led/brightness")" = 0 ]
+    done
+    echo live_led_held=verified
+  fi
+}
+finish_led(){
+  if [ "$hold" = 1 ]; then : > "$work/led.stop"; fi
+  wait "$led_watch"
+  [ -f "$work/led.restored" ] && [ ! -e "$work/led.armed" ] || exit 1
+  [ "$(cat "$led/brightness")" = 1 ]
+  echo live_led_restored=yes
+  sleep 1
+  led_running
+  echo live_led_service=running
+}
 cleanup(){
+  if [ -n "$led_watch" ]; then
+    : > "$work/led.stop"
+    wait "$led_watch" 2>/dev/null || true
+    if [ ! -e "$work/led.restored" ]; then restore_led; fi
+    rm -f "$work/led.lock" "$work/led.stop" "$work/led.restored"
+  fi
   if [ -n "$nginxpid" ]; then
     if [ -r "/proc/$nginxpid/cmdline" ] &&
       tr '\000' ' ' < "/proc/$nginxpid/cmdline" | grep -Fq "$work/nginx.conf"; then
@@ -152,13 +238,21 @@ cleanup(){
     if tr '\000' ' ' < "/proc/$p/cmdline" | grep -Fq "$work/fcgi.sock"; then kill "$p" 2>/dev/null || true; fi
   done
   remove_trial_files
+  rm -f "$work/uci-delta/tor" "$work/uci-delta/adguardhome" "$work/uci-delta/tailscale" "$work/uci-delta/repeater"
+  rm -f "$work/uci-delta/sip_alg" "$work/uci-delta/fullconenat"
+  rm -f "$work/malware.used"
+  rm -f "$work/parent.pending" "$work/parent.progress" "$work/uci-delta/parental_control_v2"
+  rm -f "$work/local.pending" "$work/local.progress" "$work/uci-delta/ovpnserver" "$work/uci-delta/wireguard_server"
+  rm -f "$work/deny.progress" "$work/forward.progress" "$work/pending-rule-stage" "$work/uci-delta/firewall" "$work/uci-delta/port_forward"
+  rm -f "$work/created-ovpn" "$work/created-wg" "$work/uci-delta/wireguard" "$work/uci-delta/ovpnclient"
+  rm -f "$work/support.json" "$work/uci-delta/gl_dpi_qos" "$work/uci-delta/sqm" "$work/uci-delta/gl_dpi_flow_statistics" "$work/uci-delta/glfan" "$work/board.json" "$work/uci-delta/switch-button" "$work/uci-delta/gl_timer" "$work/uci-delta/glconfig"
   rm -f "$work/glc" "$work/broker.sock" "$work/broker.log" "$work/live-oui-httpd.before" "$work/live-dhcp.before" "$work/live-route-mode" "$work/live-route-watchdog" "$work/gate.sock" "$work/gate.log" "$work/gate.lat" "$work/gate.allowed.lat" "$work/gate.allowed.metrics" "$work/native.direct.lat" "$work/native.config.direct.lat" "$work/operational.conf" "$work/ddns.confined" "$work/ddns.production" "$work/ddns.production.raw" "$work/ddns-config.direct" "$work/ddns-config.strict" "$work/ui.check_initialized.temp" "$work/ui.check_initialized.production" "$work/ui.get_lang.temp" "$work/ui.get_lang.production" "$work/invoked" "$work/metrics" "$work/direct.lat" "$work/strict.lat" "$work/rpc.lat" "$work/policy.json" "$work/socket-probe.out" "$work/nginx.conf" "$work/nginx.pid" \
     "$work/stage.sock" "$work/stage.log" "$work/firmware.img" "$work/firmware.img.pending" "$work/firmware.ready" \
     "$work/nginx.error" "$work/nginx.stdout" "$work/fcgi.error" "$work/fcgi.sock" "$work/default-ssid" "$work/gl-eth-ports.json" \
     "$work/body" "$work/response" "$work/direct.err" "$work/strict.err" "$work/check.out" "$work/check.err" "$work/stop" "$work/ready" "$work/protected.before" "$work/logread.standin" "$work/tls.crt" "$work/tls.key"
   rm -f "$work/canary/cmd.marker"
   rmdir "$work/canary" 2>/dev/null || true
-  rm -f "$work/lua/oui-access.lua" "$work/lua/oui-rpc.lua" "$work/lua/oui/ubus.lua" "$work/lua/oui/rpc.lua" "$work/lua/oui/utils.lua" "$work/lua/download-limited.lua" "$work/lua/upload-limited.lua" "$work/lua/worker-init.lua" "$work/lua/worker-probe.lua" "$work/config/oui-httpd" "$work/config/dropbear" "$work/uci-delta/oui-httpd" "$work/uci-delta/dhcp" "$work/uci-delta/edgerouter" "$work/uci-delta/upgrade"
+  rm -f "$work/lua/oui/rpc.guarded" "$work/lua/oui-access.lua" "$work/lua/oui-rpc.lua" "$work/lua/oui/ubus.lua" "$work/lua/oui/rpc.lua" "$work/lua/oui/utils.lua" "$work/lua/download-limited.lua" "$work/lua/upload-limited.lua" "$work/lua/worker-init.lua" "$work/lua/worker-probe.lua" "$work/config/oui-httpd" "$work/config/dropbear" "$work/uci-delta/oui-httpd" "$work/uci-delta/dhcp" "$work/uci-delta/edgerouter" "$work/uci-delta/upgrade"
   rm -f "$work/config/system" "$work/config/network" "$work/config/dhcp" "$work/config/kmwan" "$work/config/uhttpd" "$work/config/wireless" "$work/config/gl-black_white_list" "$work/config/gl-dns-v2" "$work/config/upgrade" "$work/config/gl_dpi" "$work/config/edgerouter" "$work/config/glconfig"
   for optional_config in adguardhome tor parental_control_v2 parental_control tailscale zerotier mptun; do
     rm -f "$work/config/$optional_config"
@@ -203,6 +297,33 @@ fi
 install_trial_file launcher
 chmod 700 "$work/launcher"
 if [ "${worker_user:-root}" = nobody ]; then
+  if [ "${live_board:-0}" = 1 ]; then
+    if [ "${hold:-0}" = 1 ]; then
+      install_trial_file board-check.html
+      if [ "${preflight:-0}" = 1 ]; then
+        sed -i 's/const preflight = false/const preflight = true/' "$work/board-check.html"
+        grep -Fq 'const preflight = true' "$work/board-check.html"
+      fi
+      if [ "${malware_trial:-0}" = 1 ]; then
+        sed -i 's/const malwareTrial = false/const malwareTrial = true/' "$work/board-check.html"
+        grep -Fq 'const malwareTrial = true' "$work/board-check.html"
+      fi
+      chmod 644 "$work/board-check.html"
+    fi
+    check_trial_file board-read.lua "$transfer_dir/board-read.lua"
+    if [ -e /etc/backup/installed_packages.txt ] || [ -L /etc/backup/installed_packages.txt ]; then
+      [ ! -L /etc/backup ] && [ ! -L /etc/backup/installed_packages.txt ]
+      ls -ld /etc/backup | grep -Eq '^drwxr-xr-x[[:space:]]+[0-9]+[[:space:]]+root[[:space:]]+root[[:space:]]'
+      ls -l /etc/backup/installed_packages.txt | grep -Eq '^-rw-r--r--[[:space:]]+1[[:space:]]+root[[:space:]]+root[[:space:]]'
+    fi
+    set -- /var/opkg-lists/*
+    [ ! -e "$1" ]
+    (umask 077; /usr/bin/lua "$transfer_dir/board-read.lua" installed-only > "$work/board.json")
+    (umask 077; /usr/bin/lua "$transfer_dir/board-read.lua" support > "$work/support.json")
+    jq -e '.wifi.wifi | length == 6' "$work/support.json" >/dev/null
+    jq -e 'length == 17' "$work/board.json" >/dev/null
+    echo board_snapshot=17
+  fi
   install_trial_file broker
   chmod 700 "$work/broker"
   install_trial_file broker-probe
@@ -260,6 +381,15 @@ if [ "$worker_user" = nobody ]; then
   chmod 644 "$work/config/oui-httpd" "$work/config/system" "$work/config/network" "$work/config/dhcp" "$work/config/edgerouter" "$work/config/glconfig" "$work/config/kmwan" "$work/config/uhttpd" "$work/config/wireless" "$work/config/gl-black_white_list" "$work/config/gl-dns-v2" "$work/config/dropbear" "$work/config/upgrade" "$work/config/gl_dpi"
   cp "$access_file" "$work/lua/oui-access.lua"
   cp "$rpc_file" "$work/lua/oui-rpc.lua"
+  if [ "${live_board:-0}" = 1 ]; then
+    # Only fixed stage names. Never include the request or session in diagnostics.
+    sed -i '
+      /local res = ubus.call("gl-session", "challenge", params)/a\    ngx.log(ngx.NOTICE, res and res.code == 0 and "board_auth=challenge_ok" or "board_auth=challenge_error")
+      /local res = ubus.call("gl-session", "login", params)/a\    ngx.log(ngx.NOTICE, not res and "board_auth=login_transport_error" or res.code == 0 and "board_auth=login_ok" or "board_auth=login_rejected")
+      /local res, err = rpc.call(object, method, args)/a\    if object == "ui" and method == "get_menu_list" then ngx.log(ngx.NOTICE, type(res) == "table" and type(res.menus) == "table" and #res.menus > 0 and "board_auth=menu_ok" or "board_auth=menu_error") end
+    ' "$work/lua/oui-rpc.lua"
+    [ "$(grep -c 'board_auth=' "$work/lua/oui-rpc.lua")" = 3 ]
+  fi
   echo 'd1a16e9647791c79e155f6f4010ab38556ea1ee6d90ffb09da1f9dc0033cb615  /etc/nginx/conf.d/gl.conf' | sha256sum -c - >/dev/null
   install_trial_file nginx-listen.conf
   chmod 644 "$work/lua/nginx-listen.conf"
@@ -275,6 +405,16 @@ if [ "$worker_user" = nobody ]; then
     -e "s#local script = \"/usr/lib/oui-httpd/rpc/\" .. object#local script = (object == 'ui' and '$work/lua/ui-override.lua') or (object == 'dns' and '$work/lua/dns-override.lua') or (object == 'edgerouter' and '$work/lua/edgerouter-override.lua') or (object == 'luci' and '$work/lua/luci-override.lua') or (object == 'local-access' and '$work/lua/local-access-override.lua') or (object == 'system' and '$work/lua/system-override.lua') or (object == 'upgrade' and '$work/lua/upgrade-override.lua') or (object == 'logread' and '$work/lua/logread-override.lua') or ('/usr/lib/oui-httpd/rpc/' .. object)#" \
     /usr/lib/lua/oui/rpc.lua > "$work/lua/oui/rpc.lua"
   sed -i '/^M.call = function(object, method, args)$/a\    ngx.log(ngx.NOTICE, "trial_rpc=", (object:gsub("[^%w_%.%-]", "_")):sub(1,64), ".", (method:gsub("[^%w_%-]", "_")):sub(1,64))' "$work/lua/oui/rpc.lua"
+  # Never pass adapter arguments to an unmodified factory dispatcher.
+  grep -Fq "local script = (object == 'ui' and '$work/lua/ui-override.lua')" "$work/lua/oui/rpc.lua" || exit 1
+  check_trial_file rpc-guard.lua "$transfer_dir/rpc-guard.lua"
+  awk '
+    NR == FNR { guard = guard $0 ORS; next }
+    { print }
+    $0 == "M.call = function(object, method, args)" { printf "%s", guard; calls++ }
+    END { if (calls != 1 || !length(guard)) exit 1 }
+  ' "$transfer_dir/rpc-guard.lua" "$work/lua/oui/rpc.lua" > "$work/lua/oui/rpc.guarded"
+  mv "$work/lua/oui/rpc.guarded" "$work/lua/oui/rpc.lua"
   install_trial_file oui-iwinfo.lua
   chmod 644 "$work/lua/oui/iwinfo.lua"
   install_trial_file ui-override.lua
@@ -502,6 +642,14 @@ http {
   lua_shared_dict nonces 16k;
   lua_shared_dict sessions 16k;
   init_by_lua_file /usr/share/gl-ngx/oui-init.lua;
+$(if [ "${live_board:-0}" = 1 ]; then echo '  lua_shared_dict live_board 64k;'; fi)
+$(if [ "${preflight:-0}" = 1 ]; then printf '  lua_shared_dict board_preflight 64k;'; fi)
+$(if [ "${malware_trial:-0}" = 1 ]; then printf '  lua_shared_dict malware_trial 64k;'; fi)
+$(if [ "${category_trial:-0}" = 1 ]; then printf '  lua_shared_dict category_trial 64k;'; fi)
+$(case "${inactive_vpn:-none}" in
+    ovpn|wg|tailscale) printf '  lua_shared_dict inactive_%s 64k;' "$inactive_vpn";;
+esac)
+$(if [ "${live_led:-0}" = 1 ]; then echo '  lua_shared_dict live_led 64k;'; fi)
 $(if [ "${confined:-0}" = 1 ]; then printf '  init_worker_by_lua_file %s/lua/worker-init.lua;' "$work"; fi)
   gzip_static on;
   client_max_body_size 129m;
@@ -511,6 +659,9 @@ $(if [ "${confined:-0}" = 1 ]; then printf '  init_worker_by_lua_file %s/lua/wor
     listen 127.0.0.1:18086;
 $(if [ "${confined:-0}" = 1 ]; then printf '    listen [::1]:18086;\n    listen 127.0.0.1:18087 ssl;\n    listen [::1]:18087 ssl;\n    ssl_protocols TLSv1.2 TLSv1.3;\n    ssl_session_tickets off;\n    ssl_certificate %s/tls.crt;\n    ssl_certificate_key %s/tls.key;' "$work" "$work"; fi)
     rewrite ^/index.html / permanent;
+$(if [ "${live_board:-0}" = 1 ] && [ "${hold:-0}" = 1 ]; then
+  printf '    location = /board-check.html { access_by_lua_file %s; alias %s/board-check.html; add_header Cache-Control "private, no-store"; add_header X-Frame-Options DENY; }' "$access_file" "$work"
+fi)
     location = /rpc {
       access_by_lua_file $access_file;
       content_by_lua_file $rpc_file;
@@ -757,6 +908,27 @@ if [ "$worker_user" = nobody ]; then
     [ "$(sha256sum "$work/config/oui-httpd" | cut -d' ' -f1)" = "$shadow_before" ]
     (cd / && sha256sum -c "$work/protected.before") >/dev/null
     echo 'shadow_lang_forged_session=denied_no_write'
+    if [ "${live_board:-0}" = 1 ]; then
+      for lang in en de es it ja zh-cn zh-tw; do
+        for port in 80 18086; do
+          curl -fsS --max-time 8 -H 'glinet: 1' -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"call","params":["","ui","load_locales",{"locale":"'"$lang"'"}]}' -o "$work/response" "http://127.0.0.1:$port/rpc"
+          jq -e '(.result.locales | length) == 42' "$work/response" >/dev/null
+          digest=$(jq -Sc '.result.locales | sort' "$work/response" | sha256sum)
+          if [ "$port" = 80 ]; then reference=$digest; else [ "$reference" = "$digest" ]; fi
+        done
+      done
+      echo board_locales=7
+      before_switch=$(sha256sum /etc/config/switch-button)
+      curl -fsS --max-time 8 -H 'glinet: 1' -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":6,"method":"call","params":["0123456789abcdef","switch-button","set_config",{"func":"none"}]}' -o "$work/response" http://127.0.0.1:18086/rpc
+      jq -e '.error.code == -32000' "$work/response" >/dev/null
+      grep -Fxq 'decision=denied:cannotlah.board' "$work/broker.log"
+      [ "$(sha256sum /etc/config/switch-button)" = "$before_switch" ]
+      echo board_forged_session=denied_no_write
+      curl -fsS --max-time 8 -H 'glinet: 1' -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":6,"method":"call","params":["0123456789abcdef","switch-button","set_config",{"func":"none","extra":1}]}' -o "$work/response" http://127.0.0.1:18086/rpc
+      jq -e '.error.code == -32602' "$work/response" >/dev/null
+      [ "$(sha256sum /etc/config/switch-button)" = "$before_switch" ]
+      echo board_extra_fields=denied_no_write
+    fi
     shadow_dhcp_before=$(sha256sum "$work/config/dhcp" | cut -d' ' -f1)
     code=$(curl -sS --max-time 8 -H 'glinet: 1' -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":7,"method":"call","params":["0123456789abcdef","dns","set_config",{"mode":"auto","force_dns":false,"override_vpn":true,"rebind_protection":false}]}' -o "$work/response" -w '%{http_code}' http://127.0.0.1:18086/rpc)
     [ "$code" = 200 ] && jq -e '.error.code == -32000' "$work/response" >/dev/null
@@ -986,15 +1158,47 @@ if [ "$worker_user" = nobody ]; then
       echo mediator_loss=read_failed_closed_session_available
     fi
   fi
+  # Interactive readiness starts after all challenge and negative probes.
+  board_login_status(){
+    awk -v start="$1" '
+      NR <= start { next }
+      /\[lua\] oui-rpc[.]lua:[0-9]+:/ {
+        sub(/, client:.*/, "")
+        if (/ board_auth=challenge_(ok|error)$/) { login=""; menu="" }
+        if (/ board_auth=login_/) menu=""
+        if (/ board_auth=challenge_ok$/) challenge="ok"
+        if (/ board_auth=challenge_error$/) challenge="error"
+        if (/ board_auth=login_transport_error$/) login="transport_error"
+        if (/ board_auth=login_rejected$/) login="rejected"
+        if (/ board_auth=login_ok$/) login="ok"
+        if (/ board_auth=menu_ok$/) menu="ok"
+        if (/ board_auth=menu_error$/) menu="error"
+      }
+      END { printf "board_auth challenge=%s login=%s menu=%s\n", challenge?challenge:"none", login?login:"none", menu?menu:"none" }
+    ' "$work/nginx.error"
+  }
+  interactive_limit(){
+    if [ "${live_board:-0}" = 1 ] && [ "${hold:-0}" = 1 ]; then echo 1800; else echo 300; fi
+  }
+  if [ "${live_led:-0}" = 1 ]; then start_led; fi
   if [ "${hold:-0}" = 1 ]; then
+    limit=$(interactive_limit)
+    first_line=$(wc -l < "$work/nginx.error")
+    last_status=
     : > "$work/ready"
     echo "ready_work=$work"
     n=0
-    while [ "$n" -lt 300 ] && [ ! -e "$work/stop" ]; do
+    while [ "$n" -lt "$limit" ] && [ ! -e "$work/stop" ]; do
       sleep 1
       n=$((n+1))
+      if [ "${live_board:-0}" = 1 ] && [ "$((n % 5))" = 0 ]; then
+        status=$(board_login_status "$first_line")
+        if [ "$status" != "$last_status" ]; then echo "$status"; last_status=$status; fi
+      fi
     done
+    if [ "${live_board:-0}" = 1 ]; then board_login_status "$first_line"; fi
   fi
+  if [ "${live_led:-0}" = 1 ]; then finish_led; fi
   if [ "${live_lang:-0}" = 0 ] && [ "${live_dns:-0}" = 0 ]; then
     (cd / && sha256sum -c "$work/protected.before") >/dev/null
     echo 'post_trial_protected_hashes=matched'

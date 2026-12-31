@@ -291,6 +291,7 @@ Run a panel trial.
 ./cannotlah-dev test device nobody
 ./cannotlah-dev test device confined
 ./cannotlah-dev test device confined-bus
+./cannotlah-dev test device confined-board
 ./cannotlah-dev test device confined-install-fail
 ./cannotlah-dev test device confined-fail
 ./cannotlah-dev test device confined-stall
@@ -402,6 +403,11 @@ Update [tools/rules.csv](tools/rules.csv), the table below and the corresponding
 | Match each command to its integration test | `make gates` · `test_cli_drift` |
 | Match the firmware inventory and expected observations | `make gates` · `test_drift` |
 | Match host steps and coverage to this run and source | `make gates` · `test_host_evidence` |
+| Bound interactive board sessions and report only fixed login stages | `make gates` · `test_board_login_status` |
+| Restrict board operations to explicit confined hardware profiles with isolated read-only input checks and separately selected synthetic gambling filters with exact kernel domain verification or inactive VPN preferences and a single fixed malware protection action and direct or fresh route-bound upstream address observations and verified fixed scheduler jobs and bounded reserve counts and two owned lease sequences and ROM-only public feeds and bounded LAN and repeater fields and isolated fan thresholds and fixed LAN queue directions and ROM-matched BusyBox details and credential-free VPN projections and empty-argument factory readbacks with literal hosts and retained rule checks and disabled weekly app statistics with bounded service preferences and literal local records and fixed detection or multicast or denial actions and trial-owned VPN or parental groups and deny-only or disabled rules with factory includes | `make gates` · `test_live_board` |
+| Limit hardware LED changes to explicit confined trials | `make gates` · `test_live_led` |
+| Keep isolated compatibility settings off live routers | `make gates` · `test_shadow_isolation` |
+| Reject missing or changed panel RPC restrictions | `make gates` · `test_rpc_guard` |
 | Reject missing altered or extra trial files | `make gates` · `test_transfer_contents` |
 | Check trial file destinations and copies | `make gates` · `test_trial_installation` |
 | Check firmware results against the operation inventory | `make gates` · `test_invalid_comparison` |

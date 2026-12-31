@@ -1,5 +1,6 @@
 """Exercise trial sequencing with an in-memory transport."""
 import hashlib
+import json
 import tarfile
 import tempfile
 import subprocess
@@ -11,6 +12,212 @@ from tools import panel_trial as trial
 
 
 class TrialTests(unittest.TestCase):
+    def test_rpc_guard(self):
+        guard = (trial.TARGET / "rpc-guard.lua").read_bytes()
+        # Pin the exact policy exercised by tests/rpc_guard.lua.
+        self.assertEqual(hashlib.sha256(guard).hexdigest(),
+                         "8ff59bbc6f04d92eecb913950fc45fa55614390bd4092718794d23fcc4899697")
+        for kind, args in [("worker", []), ("worker", ["confined"]), ("live", [])]:
+            files, _ = trial.plan(kind, *args)
+            self.assertEqual(trial.ROOT / files["rpc-guard.lua"], trial.TARGET / "rpc-guard.lua")
+        script = (trial.TARGET / "web-path-remote.sh").read_text()
+        start = script.index("  awk '", script.index("  check_trial_file rpc-guard.lua"))
+        end = script.index("  install_trial_file oui-iwinfo.lua", start)
+        entry = b"M.call = function(object, method, args)\n"
+        with tempfile.TemporaryDirectory() as work:
+            rpc = Path(work) / "lua/oui/rpc.lua"
+            rpc.parent.mkdir(parents=True)
+            for count in (0, 1, 2):
+                rpc.write_bytes(entry * count + b"return lookup()\nend\n")
+                result = subprocess.run(["sh", "-ec", script[start:end]],
+                                        env={"transfer_dir": str(trial.TARGET), "work": work})
+                self.assertEqual(result.returncode == 0, count == 1)
+                if count == 1:
+                    self.assertEqual(rpc.read_bytes(), entry + guard + b"return lookup()\nend\n")
+
+    def test_shadow_isolation(self):
+        # The VM owns the sandbox dictionary. A device must never enable it.
+        for config in ("nginx-boot.conf.in", "web-path-remote.sh"):
+            self.assertNotIn("panel_shadow", (trial.TARGET / config).read_text())
+        for mode in ("worker", "live"):
+            files, _ = trial.plan(mode, *(["confined"] if mode == "worker" else []))
+            self.assertFalse(any("shadow" in name for name in files))
+        self.assertFalse(any("shadow" in name for name in trial.FILES))
+        self.assertIn("lua_shared_dict panel_shadow", (trial.ROOT / "tests/firmware/test-init").read_text())
+
+    def test_board_login_status(self):
+        script = (trial.TARGET / "web-path-remote.sh").read_text()
+        start = script.index("  board_login_status(){")
+        end = script.index('  if [ "${live_led:-0}" = 1 ]; then start_led', start)
+        functions = script[start:end]
+        with tempfile.TemporaryDirectory() as work:
+            def invoke(command):
+                return subprocess.check_output(["sh", "-ec", functions + command],
+                                               env={"work": work}, text=True).strip()
+            for board, hold, limit in [(0, 1, 300), (1, 0, 300), (1, 1, 1800)]:
+                self.assertEqual(invoke(f"live_board={board} hold={hold} interactive_limit"), str(limit))
+            log = Path(work) / "nginx.error"
+            prefix = "[lua] oui-rpc.lua:42: rpc_method_login(): board_auth="
+            log.write_text(prefix + "login_ok\n" + "other board_auth=menu_ok\n")
+            self.assertEqual(invoke("board_login_status 1"), "board_auth challenge=none login=none menu=none")
+            for stage, expected in [("challenge_ok", "ok login=none menu=none"),
+                                    ("login_transport_error", "ok login=transport_error menu=none"),
+                                    ("login_rejected", "ok login=rejected menu=none"),
+                                    ("login_ok", "ok login=ok menu=none"),
+                                    ("menu_error", "ok login=ok menu=error"),
+                                    ("menu_ok", "ok login=ok menu=ok"),
+                                    ("challenge_error", "error login=none menu=none")]:
+                with log.open("a") as out:
+                    out.write(prefix + stage + ", client: private-fake-value\n")
+                self.assertEqual(invoke("board_login_status 1"), "board_auth challenge=" + expected)
+
+    def test_live_board(self):
+        for kind, args in [("worker", ["confined"]), ("worker", ["nobody"]), ("live", ["1"])]:
+            files, options = trial.plan(kind, *args)
+            self.assertNotIn("live_board", options)
+            self.assertNotIn("board-read.lua", files)
+        with self.assertRaises(ValueError):
+            trial.plan("live-board", "1")
+        for kind, args in [("worker", ["confined-board"]), ("live-board", [])]:
+            files, options = trial.plan(kind, *args)
+            self.assertEqual(options, dict(mode="confined", live_board="1", hold=str(int(kind == "live-board"))))
+            self.assertIn("board-read.lua", files)
+            self.assertEqual("board-check.html" in files, kind == "live-board")
+            self.assertFalse(any("shadow" in name for name in files))
+
+    def test_preflight_is_exclusive(self):
+        _, options = trial.plan("live-board", "preflight")
+        self.assertEqual(options, dict(mode="confined", hold="1", live_board="1", preflight="1"))
+        for extra in ("category", "ovpn", "wg", "tailscale", "preflight"):
+            with self.assertRaises(ValueError):
+                trial.plan("live-board", "preflight", extra)
+        with self.assertRaises(ValueError):
+            trial.plan("worker", "confined-board", "preflight")
+        page = (trial.TARGET / "board-check.html").read_text()
+        cases, _ = json.JSONDecoder().raw_decode(page.split("const probes = ", 1)[1])
+        factory = json.loads((trial.ROOT / "tests/firmware/operations.json").read_text())
+        self.assertEqual(len(cases), 15)
+        for name, payload in cases.items():
+            self.assertEqual(payload, factory[name]["args"])
+        self.assertIn("call(obj,'preflight_'+method,args)", page)
+
+    def test_preflight_runner(self):
+        script = (trial.TARGET / "web-path-runner.sh").read_text().split("sha256sum -c manifest >/dev/null",1)[1]
+        script = script.split("export live_board",1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for key, val in dict(mode="confined", hold="1", live_board="1", preflight="1").items():
+                (root / key).write_text(val)
+            def check():
+                return subprocess.run(["sh", "-eu", "-c", script + 'echo "$preflight $board_write"'],
+                                      cwd=root, capture_output=True)
+            self.assertEqual(check().stdout, b"1 0\n")
+            for name, value in [("inactive_vpn","wg"),("category_trial","1")]:
+                (root / name).write_text(value)
+                self.assertNotEqual(check().returncode, 0)
+                (root / name).unlink()
+            (root / "preflight").unlink()
+            self.assertEqual(check().stdout, b"0 1\n")
+
+    def test_malware_selection(self):
+        _, options = trial.plan("live-board", "malware")
+        self.assertEqual(options, dict(mode="confined", hold="1", live_board="1", malware_trial="1"))
+        for other in ("wg", "preflight", "category", "malware"):
+            with self.assertRaises(ValueError):
+                trial.plan("live-board", "malware", other)
+        with self.assertRaises(ValueError):
+            trial.plan("worker", "confined-board", "malware")
+        program = (trial.TARGET / "web-path-runner.sh").read_text().split("sha256sum -c manifest >/dev/null",1)[1].split("export live_board",1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for k,v in options.items():
+                (root/k).write_text(v)
+            def run():
+                return subprocess.run(["sh","-eu","-c",program+'echo "$malware_trial"'],cwd=root,capture_output=True)
+            self.assertEqual(run().stdout,b"1\n")
+            for key,val in [("category_trial","1"),("inactive_vpn","wg"),("preflight","1")]:
+                (root/key).write_text(val)
+                self.assertNotEqual(run().returncode,0)
+                (root/key).unlink()
+
+    def test_category_selection(self):
+        _, options = trial.plan("live-board", "category")
+        self.assertEqual(options, dict(mode="confined", hold="1", live_board="1", category_trial="1"))
+        for args in (("category", "wg"), ("category", "category"), ("category\n",)):
+            with self.assertRaises(ValueError):
+                trial.plan("live-board", *args)
+        with self.assertRaises(ValueError):
+            trial.plan("worker", "confined-board", "category")
+
+    def test_inactive_vpn_selection(self):
+        for profile in ("ovpn", "wg", "tailscale"):
+            _, options = trial.plan("live-board", profile)
+            self.assertEqual(options, dict(mode="confined", hold="1", live_board="1", inactive_vpn=profile))
+        for args in (("other",), ("wg", "ovpn"), ("wg\n",), ("../wg",)):
+            with self.assertRaises(ValueError):
+                trial.plan("live-board", *args)
+        with self.assertRaises(ValueError):
+            trial.plan("worker", "confined-board", "wg")
+
+    def test_board_vpn_projection(self):
+        collector = (trial.TARGET / "board-read.lua").read_text()
+        details = collector.split("local function server_details", 1)[1].split("for _,vpn", 1)[0]
+        self.assertIn("if s.private_key or s.public_key or s.obfuscation then return end", details)
+        self.assertIn("config.private_key,config.public_key='',''", details)
+        self.assertEqual([line.strip() for line in details.splitlines() if "io." in line],
+                         ["local f=io.open('/rom/etc/openvpn/cert/dh1024.pem','r')"])
+        self.assertIn("f:read(246)", details)
+        self.assertIn("#public~=245", details)
+        self.assertNotIn("foreach(client,'providers'", collector)
+        for field in ("private_key", "public_key", "username", "password", "askpass", "token"):
+            self.assertNotIn("=s." + field, collector)
+            self.assertNotIn("= s." + field, collector)
+
+    def test_board_busybox_details(self):
+        collector = (trial.TARGET / "board-read.lua").read_text()
+        detail = collector.split("local rom=", 1)[1].split("-- Report", 1)[0]
+        self.assertEqual(detail, """busybox_info('/rom/usr/lib/opkg/status')
+if rom and rom==busybox_info('/usr/lib/opkg/status') then
+  info=rom:gsub('\\nAuto%-Installed: yes\\n','\\n')
+end
+put('plugins.get_package_info',{info=info})
+""")
+        self.assertNotIn("io.popen", collector)
+        self.assertNotIn("os.execute", collector)
+
+    def test_board_preference_cleanup(self):
+        script = (trial.TARGET / "web-path-remote.sh").read_text()
+        cleanup = script.split("  remove_trial_files\n", 1)[1].splitlines()[0]
+        with tempfile.TemporaryDirectory() as work:
+            delta = Path(work) / "uci-delta"
+            delta.mkdir()
+            for name in ("tor", "adguardhome", "tailscale", "repeater", "other"):
+                (delta / name).write_text("partial")
+            subprocess.run(["sh", "-ec", cleanup], env={"work": work}, check=True)
+            self.assertEqual(list(delta.iterdir()), [delta / "other"])
+
+    def test_interactive_controls(self):
+        page = (trial.TARGET / "board-check.html").read_text()
+        for token in ("document.cookie", "localStorage", "sessionStorage", "innerHTML",
+                      "fetch(", "XMLHttpRequest", "<input", "location.", "eval("):
+            self.assertNotIn(token, page)
+        self.assertIn("{enable:false,type:1,time:'week'},'get_statistics_rule'", page)
+        self.assertIn("button.onclick = async", page)
+        self.assertIn("window.$request('call'", page)
+        for kind, args in [("worker", []), ("worker", ["confined"]), ("live-led", [])]:
+            self.assertNotIn("board-check.html", trial.plan(kind, *args)[0])
+
+    def test_live_led(self):
+        for kind, args in [("worker", ["confined"]), ("worker", ["nobody"]), ("live", ["1"])]:
+            self.assertNotIn("live_led", trial.plan(kind, *args)[1])
+        for kind, args in [("live-led", ["1"]), ("worker", ["confined-led", "1"])]:
+            with self.assertRaises(ValueError):
+                trial.plan(kind, *args)
+        for kind, args in [("worker", ["confined-led"]), ("live-led", [])]:
+            files, options = trial.plan(kind, *args)
+            self.assertEqual(options, dict(mode="confined", live_led="1", hold=str(int(kind == "live-led"))))
+            self.assertFalse(any("shadow" in name for name in files))
+
     def test_profiles(self):
         for kind, args in [("worker", ["root"]), ("live", ["1", "1"]),
                            ("live", ["0", "0", "1", "1"]), ("live", ["2"])]:
@@ -83,9 +290,16 @@ class TrialTests(unittest.TestCase):
             self.assertEqual(shell("remove_trial_files"), 0)
             self.assertEqual({p.name for p in work.rglob("*") if p.is_file()}, {"unrelated"})
             (base / "broker").write_text("broker")
+            self.assertNotEqual(shell("install_trial_file board-check.html"), 0)
+            self.assertFalse((work / "board-check.html").exists())
+            interactive, _ = trial.plan("live-board")
+            self.assertEqual(set(files) - set(interactive), set())
+            (base / "inventory.sh").write_bytes(trial.inventory(interactive))
             for name, dest in trial.DESTINATIONS.items():
                 self.assertEqual(shell("install_trial_file " + name), 0, name)
                 self.assertEqual((work / dest).read_text(), name)
+            self.assertEqual(shell("remove_trial_files"), 0)
+            self.assertEqual({p.name for p in work.rglob("*") if p.is_file()}, {"unrelated"})
 
     def test_transfer_contents(self):
         import io

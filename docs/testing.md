@@ -63,9 +63,11 @@ missing records.
 
 The [firmware comparison](../tests/firmware/README.md#interpreting-the-320-rows)
 checked 320 panel methods in isolated ARM64 guests. Of 145 functional checks,
-72 reads matched and four writes changed the expected settings.
+89 reads and 56 write/readback workflows matched. Of these writes, 52
+use private session memory in the offline profile. No live service effects
+were tested.
 The suite also verified routing to the handler for 175 methods.
 
-On the [physical router](../tests/firmware/physical.md), 48 of those 72 reads
+In the earlier [physical router comparison](../tests/firmware/physical.md), 48 of 72 reads
 matched. Twenty returned different data, two returned RPC errors and two returned
 HTTP 500.

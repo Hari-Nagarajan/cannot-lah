@@ -69,15 +69,36 @@ change against the factory UI before updating the digest in [run.py](run.py).
 
 | Inventory result | Methods | What the test observed |
 | --- | ---: | --- |
-| Read matched | 72 | The response or specified fields match the fixture in both guests |
-| Write/readback | 4 | Language, DNS rebind, edge-route and upgrade preference writes changed the expected settings |
-| Unchanged readback | 35 | A successful RPC reply was followed by unchanged state in the candidate |
-| RPC error | 25 | The control succeeded and the candidate returned JSON-RPC error -32603 |
-| HTTP 500 | 9 | Two reads and seven setters failed in the candidate |
+| Read matched | 89 | The response or projected fields matched in both guests |
+| Write/readback | 56 | The getter changed after the write and matched the factory guest |
 | Dispatch | 175 | The test verified the authenticated route and handler lookup |
 
-Of 145 functional checks, 76 matched and 69 differed. The suite also checks
-`ui.get_lang` outside the 320 pairs.
+All 145 functional checks must match. The suite also checks `ui.get_lang`
+outside the 320 pairs. Strict parity still fails on dispatch-only methods.
+
+### Private settings in the isolated panel
+
+The candidate installs the [RPC guard](../../targets/gl-mt3000/rpc-guard.lua).
+Only this offline profile creates the 1 MiB `panel_shadow` dictionary and
+loads the [settings adapter](../../targets/gl-mt3000/panel-shadow.lua).
+It verifies a root session via the existing broker and accepts only registered
+operations. Each of the 52 additional writes uses a
+[closed schema](../../targets/gl-mt3000/shadow-schema.lua) and updates
+[private data](../../targets/gl-mt3000/shadow-edit.lua). The guest sends a
+second HTTP request to read the result. Values expire after 30 minutes and
+are isolated by session. The adapter rejects writes if it cannot store them
+without eviction. A new login sees the original settings.
+
+These checks measure the panel's RPC behavior. Changing an LED preference in
+the guest does not control a physical LED. Firewall, DNS, VPN and other changes
+do not apply to live services. The hardware trial and boot bundle omit this
+profile and keep their existing restrictions. They require separate testing.
+
+The [restricted reads](../../targets/gl-mt3000/shadow-reads.lua) project
+configuration and installed package metadata. The VM has no remote repository,
+WAN discovery or active VPN peers. Disabled-service and empty-list results
+cover only that state. The comparison does not establish behavior with
+connected peers or populated external services.
 
 ### Defaults and configured profiles
 
@@ -88,8 +109,7 @@ object file (83), or neither (8).
 
 Unmarked calls exercise the real handlers. The baseline must match
 [expected.json](expected.json), then the candidate must match the baseline
-except for HTTP 500 on network.get_available_address_list and
-zerotier.get_status. This profile
+including the available-address list and ZeroTier status. This profile
 hashes serialized JSON over 2,000 bytes. Array order, types and values matter.
 
 Language changes to German then English, DNS rebind protection turns off
@@ -125,17 +145,17 @@ parental controls, firewall and port forwarding records on the guest overlay.
 workflow order. There are two fresh baseline/candidate pairs per run.
 The guest sends unmarked RPCs through nginx. Native requests go through
 the installed fcgiwrap and glc in the control. The candidate uses the
-project's FastCGI gate, which permits only ddns.get_config. The 25 native
-RPC errors are compatibility differences even where denial is intentional.
+project's FastCGI gate, which permits only ddns.get_config. The panel projects the
+other supported native reads locally. A private preference change never
+runs a native setter.
 
 Each write runs its matching getter before and after the request. The
-control must return success and change the observed state. For example,
-the port forwarding tests reorder two saved rules, edit one, remove one,
-add a new rule and enable a DMZ in the RAM overlay. The candidate returns
-success without a visible transition for all five. When a getter is itself
-blocked, the test records its error and the setter error. A blocked read leaves
-the saved state unknown. A failed early step
-can affect later steps in the same workflow.
+control must return success and change the observed state. For each new
+shadow write the candidate first tries an extra field and checks that
+the getter stays unchanged. The guest also checks rejected handler names,
+malformed values, a forged session and isolation across logins. Independent
+checks compare the underlying configuration tree before and after the panel
+runs and again after restart.
 
 [operation-results.json](operation-results.json) records the expected
 control and candidate observations separately. The runner validates all

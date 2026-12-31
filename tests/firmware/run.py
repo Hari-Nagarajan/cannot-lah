@@ -70,6 +70,10 @@ def prepare(work):
     shutil.copy(HERE / "seed", work)
     shutil.copy(HERE / "setup-panel", work)
     shutil.copy(HERE / "dispatch.lua", work)
+    shutil.copy(ROOT / "tests/rpc_guard.lua", work)
+    for name in ("panel-shadow", "shadow-schema", "shadow-reads", "shadow-edit", "rpc-guard", "board-read"):
+        shutil.copy(ROOT / f"targets/gl-mt3000/{name}.lua", work)
+
     shutil.copy(HERE / "test-init", work)
     shutil.copy(CACHE / "filter.so", work)
 
@@ -78,9 +82,6 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, allow_nan=False)
 
 
-# These are reproducible deployment blockers. Track them separately so the
-# regression loop can still detect *new* failures and unexpected fixes.
-BLOCKERS = {"network.get_available_address_list", "zerotier.get_status"}
 WRITES = ["ui.set_lang", "dns.set_config", "edgerouter.set_config"]
 
 
@@ -101,9 +102,6 @@ def validate(mode, output, expected, handlers):
         require(f"ROUTE {name} {kind}")
     results = {}
     for name, value in expected.items():
-        if mode == "candidate" and name in BLOCKERS:
-            require(f"HTTP {name} 500")
-            continue
         line = next(lines, "")
         prefix = f"READ {name} "
         if not line.startswith(prefix):
@@ -133,7 +131,7 @@ def boot(work, profile, mode, expected, handlers, snapshots=None):
         with gzip.open(CACHE / "initramfs-virt") as base:
             shutil.copyfileobj(base, out)
         subprocess.run(["cpio", "-o", "-H", "newc", "--quiet"], cwd=work, check=True,
-                       input=b"root.img\nseed\ngate\nnetwork-policy\nglc\npolicy.json\ndispatch.lua\nui.lua\ndns.lua\nedgerouter.lua\nluci.lua\nlocal-access.lua\nupgrade.lua\nnginx-listen.conf\nsetup-panel\npanel\nbroker\ninventory\ntest-init\nfilter.so\nmode\nprofile\ncases\n", stdout=out)
+                       input=b"root.img\nseed\ngate\nnetwork-policy\nglc\npolicy.json\npanel-shadow.lua\nshadow-schema.lua\nshadow-reads.lua\nshadow-edit.lua\nrpc-guard.lua\nboard-read.lua\nrpc_guard.lua\ndispatch.lua\nui.lua\ndns.lua\nedgerouter.lua\nluci.lua\nlocal-access.lua\nupgrade.lua\nnginx-listen.conf\nsetup-panel\npanel\nbroker\ninventory\ntest-init\nfilter.so\nmode\nprofile\ncases\n", stdout=out)
     tag = f"operations-{mode}" if snapshots is not None else mode
     log = CACHE / f"{tag}.log"
     with log.open("wb") as console:
@@ -144,9 +142,9 @@ def boot(work, profile, mode, expected, handlers, snapshots=None):
 
 
 def require_parity(missing, differences=()):
-    if BLOCKERS or missing or differences:
+    if missing or differences:
         raise SystemExit(f"Deployment parity unverified. {len(missing)} dispatch-only methods. "
-                         f"{len(differences)} operation differences. Original HTTP 500: {', '.join(sorted(BLOCKERS))}")
+                         f"{len(differences)} operation differences." + (f" {', '.join(differences)}" if differences else ""))
 
 
 def verification_map(coverage=HERE / "coverage.csv"):
@@ -161,13 +159,16 @@ def verification_map(coverage=HERE / "coverage.csv"):
     if (list(operations) != list(snapshots) or not operations.keys() <= handlers.keys()
             or operations.keys() & (expected.keys() | set(WRITES))):
         raise ValueError("Operations must be distinct inventory pairs in fixture order")
+    if any(canonical(pair["candidate"]) != canonical(pair["baseline"]) for pair in snapshots.values()):
+        raise ValueError("Every operation must match the factory observation")
+    if not {"network.get_available_address_list", "zerotier.get_status"} <= expected.keys():
+        raise ValueError("Missing address or service regression case")
     outcomes = {key: outcome(pair["baseline"], pair["candidate"])
                 for key, pair in snapshots.items()}
     differences = [k for k, v in outcomes.items() if v not in ("read matched", "write/readback")]
     for row in rows:
         name = row["pair"]
         status = (outcomes[name] if name in outcomes else
-                  "HTTP 500" if name in BLOCKERS else
                   "write/readback" if name in WRITES else
                   "read matched" if name in expected else "dispatch only")
         if row["local_result"] != status or not row["remaining_check"]:
@@ -177,12 +178,10 @@ def verification_map(coverage=HERE / "coverage.csv"):
     fingerprint = hashlib.sha256("\n".join(inventory).encode()).hexdigest()
     if len(inventory) != 320 or fingerprint != "ad63274003a8ef2d0cba75b874e29d3079717184355a9e81c655995d49b23801":
         raise ValueError("UI inventory changed. Review dispatch fixtures before running.")
-    if not BLOCKERS <= expected.keys():
-        raise ValueError("Missing regression cases")
     missing = sorted(set(inventory) - expected.keys() - set(WRITES) - operations.keys())
     matched = sum(row["local_result"] in ("read matched", "write/readback") for row in rows)
-    if len(inventory) - len(missing) < 145 or matched < 73:
-        raise ValueError("Firmware regression floor requires 145 functional cases and 73 matches")
+    if len(inventory) - len(missing) < 145 or matched < 145:
+        raise ValueError("Firmware regression floor requires 145 functional cases and 145 matches")
     return expected, inventory, rows, handlers, operations, snapshots, differences, missing
 
 
@@ -209,14 +208,13 @@ def main():
                 baseline = boot(work, profile, "baseline", expected, handlers)
                 boot(work, profile, "candidate", baseline, handlers)
                 print(f"{profile} cycle {cycle}: 370 files, login/logout, 320 routes, "
-                      f"{len(expected)-len(BLOCKERS)} matching reads, {len(WRITES)} writes, "
-                      f"{len(BLOCKERS)} known mismatches.", flush=True)
+                      f"{len(expected)} matching reads, {len(WRITES)} writes.", flush=True)
     if destination := os.environ.get("CANNOTLAH_FIRMWARE_RESULT"):
         Path(destination).write_text(json.dumps(dict(
-            functional=len(handlers) - len(missing), differences=len(BLOCKERS) + len(differences),
+            functional=len(handlers) - len(missing), differences=len(differences),
             dispatch_only=len(missing))))
     print(f"Reproduced {len(handlers)-len(missing)} functional cases, "
-          f"{len(BLOCKERS)+len(differences)} differences, "
+          f"{len(differences)} differences, "
           f"{len(missing)} dispatch-only. Deployment parity is unverified.", flush=True)
     if os.environ.get("REQUIRE_PARITY") == "1":
         require_parity(missing, differences)

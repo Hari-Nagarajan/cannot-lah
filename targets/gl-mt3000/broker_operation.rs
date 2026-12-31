@@ -3,6 +3,8 @@ use super::*;
 
 enum Operation {
     Language,
+    Board(String, u8, u32),
+    Led(String, Option<bool>),
     Fixed(Vec<u8>),
     LocalFirmware(String),
     OnlineFirmware(String),
@@ -62,6 +64,20 @@ impl Operation {
         }
         let [op] = code;
         Ok(Some(match op {
+            b'I' => Self::Led(session(broker)?, None),
+            b'B' => Self::Led(session(broker)?, Some(false)),
+            b'A' => Self::Led(session(broker)?, Some(true)),
+            b'K' => {
+                let sid = session(broker)?;
+                let mut fields = [0; 5];
+                broker.read_exact(&mut fields)?;
+                let [code, a, b, c, d] = fields;
+                let group = u32::from_be_bytes([a, b, c, d]);
+                if !board::valid(code, group) {
+                    return Err(invalid_data("invalid board operation"));
+                }
+                Self::Board(sid, code, group)
+            }
             b'J' => Self::Language,
             b'F' => {
                 let mut size = [0; 2];
@@ -148,6 +164,10 @@ impl Operation {
     fn execute(self, socket: &Path) -> io::Result<Vec<u8>> {
         Ok(match self {
             Self::Fixed(request) => forward(&request)?,
+            Self::Led(sid, state) => reply("live_led", live_led(socket, &sid, state))?,
+            Self::Board(sid, code, group) => {
+                reply("board", board::execute(socket, &sid, code, group))?
+            }
             Self::Language => reply("get_lang_live", get_live_language())?,
             Self::DnsConfig(sid) => reply("get_dns_rebind_live", live_dns_rebind(&sid))?,
             Self::RouteConfig(sid) => reply("get_edgerouter_live", live_edgerouter_config(&sid))?,
@@ -314,6 +334,11 @@ fn worker_frames_are_checked_before_dispatch() {
     ));
     for frame in [
         b"?".as_slice(),
+        b"K\x100123456789abcdef\xff\x00\x00\x00\x00",
+        b"K\x100123456789abcdef\x14\x00\x00\x00\x01",
+        b"A\x100123456789abcde!",
+        b"B\x00",
+        b"I\x1001",
         b"F\x00\x01x",
         b"C\x100123456789abcde!",
         b"P\x100123456789abcdef\x01\x00",

@@ -35,9 +35,18 @@ cp /dispatch.lua /fw/vm/oui/rpc.lua
 rpc=/fw/vm/real-rpc.lua
 cp /fw/usr/lib/lua/oui/rpc.lua "$rpc"
 if [ "$(cat /mode)" = candidate ]; then
+    # Exercise hardware-mode refusals in the firmware interpreter, without
+    # the VM dictionary or any handler, before loading the comparison profile.
+    cp /rpc_guard.lua /rpc-guard.lua /board-read.lua /fw/vm/
+    chroot /fw /usr/bin/lua /vm/rpc_guard.lua /vm/rpc-guard.lua /vm/board-read.lua
+    cp /panel-shadow.lua /shadow-*.lua /fw/vm/
     cp /ui.lua /dns.lua /edgerouter.lua /luci.lua /local-access.lua /upgrade.lua /nginx-listen.conf /fw/vm/
     sed -i '/local script = ".*oui-httpd.*" .. object/a\        if object == "ui" or object == "dns" or object == "edgerouter" or object == "luci" or object == "local-access" or object == "upgrade" then script = "/vm/" .. object .. ".lua" end' "$rpc"
     grep -q '/vm/' "$rpc"
+    entry='^M[.]call = function(object, method, args)$'
+    [ "$(grep -c "$entry" "$rpc")" = 1 ]
+    sed -i "/$entry/r /rpc-guard.lua" "$rpc"
+    grep -q 'local adapters = {' "$rpc"
     mkdir -m 700 /fw$work/uci-override /fw$work/uci-delta
     chmod -R go-w /fw$work/config
     run_helper /broker "$work/broker.sock" 60001 >/tmp/broker.log 2>&1 &
