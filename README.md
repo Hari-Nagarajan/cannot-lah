@@ -30,7 +30,7 @@ that checks the session and allows only specific requests.
 For example, an administrator can upload a file. Even if a bug gives an
 attacker control of the worker, Linux prevents it from running that file.
 
-![The broker handles a log read while seccomp blocks a shell launch.](docs/attack-path.svg)
+[![The broker handles a log read while seccomp blocks a shell launch.](docs/attack-path.svg)][diagram]
 
 - A [seccomp filter](targets/gl-mt3000/worker-filter.rs) blocks the worker
   from launching programs through `execve` or `execveat`.
@@ -42,7 +42,7 @@ A [hijacked worker](docs/architecture.md#attacker-model) still controls the
 page you see. It can show a fake login form, steal passwords and reuse a
 session token for operations the broker permits.
 
-[Explore the interactive diagram](docs/attack-path.html) · [Compare sandboxing tools](docs/architecture.md#retrofitting-vendor-firmware)
+[Explore the interactive diagram][diagram] · [Compare sandboxing tools](docs/architecture.md#retrofitting-vendor-firmware)
 
 ## Project scope
 
@@ -241,6 +241,7 @@ See [startup and recovery](docs/architecture.md#startup-and-recovery).
 - [Router experiments](DEVELOPMENT.md#router-experiments) and [offline CLI examples](DEVELOPMENT.md#cli-examples)
 - [Mozilla Public License 2.0](LICENSE)
 
+[diagram]: https://hari-nagarajan.github.io/cannot-lah/attack-path.html
 [asu]: https://news.engineering.asu.edu/2026/07/researchers-race-against-routers-and-hackers/
 [mtrends]: https://cloud.google.com/blog/topics/threat-intelligence/m-trends-2026
 [patch]: https://talos.talosintelligence.com/vulnerability_reports/TALOS-2025-2306
