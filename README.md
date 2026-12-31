@@ -27,7 +27,7 @@ privileges. Each worker has private mount and network namespaces. For
 privileged operations, it has to ask a [broker](targets/gl-mt3000/ubus-broker.rs)
 that checks the session and allows only specific requests.
 
-[![Beryl AX tests for four CVEs. CannotLah blocked private downloads, program launches from uploads, LAN access to LuCI and shell launches from the log viewer. Select the diagram to compare each attack with a normal request.](docs/attack-path.svg)][diagram]
+[![Four Beryl AX examples. CannotLah blocks private downloads, program launches by the upload parser, unlisted RPC scripts and shell launches from the log viewer. Select the diagram to compare each attack with a normal request.](docs/attack-path.svg)][diagram]
 
 - A [seccomp filter](targets/gl-mt3000/worker-filter.rs) blocks the worker
   from launching programs through `execve` or `execveat`.

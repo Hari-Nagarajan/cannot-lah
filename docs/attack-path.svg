@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="840" height="556" viewBox="0 0 840 556" role="img" aria-labelledby="title desc">
   <title id="title">What CannotLah allows and blocks on the Beryl AX</title>
-  <desc id="desc">The router served an approved file but refused private settings. It accepted signed firmware but blocked program launches by the upload parser. Wi-Fi settings remained available while LuCI stayed closed. The log reader returned ten lines while the worker could not launch a shell.</desc>
+  <desc id="desc">The router served an approved file but refused private settings. It accepted signed firmware but blocked program launches by the upload parser. The RPC guard allows Wi-Fi reads and rejects unlisted scripts. The log reader returned ten lines while the worker could not launch a shell.</desc>
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #162934 }
     .heading { font-size: 27px; font-weight: 700; letter-spacing: -.6px; fill: white }
@@ -17,7 +17,7 @@
     .link { font-size: 18px; font-weight: 600; fill: #00675c }
   </style>
   <defs>
-    <!-- Branch from each feature to the two outcomes observed in router tests. -->
+    <!-- Branch from each feature to its allowed and blocked actions. -->
     <g id="paths">
       <rect x="21" y="29" width="50" height="50" rx="13" fill="#e4f2f1"/>
       <path d="M254 54h10m25-23h-9q-10 0-10 10v26q0 10 10 10h9M264 54h6"
@@ -57,13 +57,12 @@
   <g transform="translate(0 284)">
     <use xlink:href="#paths"/>
     <g class="icon">
-      <rect x="32" y="42" width="28" height="24" rx="3"/>
-      <path d="M32 50H60M37 46h1m4 0h1M38 56l4 3-4 3M47 62h7"/>
+      <path d="M39 47L32 54L39 61M53 47L60 54L53 61M49 42L43 66"/>
     </g>
-    <text class="feature" x="85" y="49">LuCI</text>
-    <text class="cve" x="85" y="74">CVE-2026-11449</text>
+    <text class="feature" x="85" y="49">RPC calls</text>
+    <text class="cve" x="85" y="74">CVE-2024-45262</text>
     <text class="action" x="416" y="38">View Wi-Fi settings in the main panel</text>
-    <text class="action" x="416" y="84">Connect to LuCI from the local network</text>
+    <text class="action" x="416" y="84">Load an unlisted script through RPC</text>
   </g>
   <g transform="translate(0 392)">
     <use xlink:href="#paths"/>
