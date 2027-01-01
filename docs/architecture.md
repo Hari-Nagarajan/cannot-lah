@@ -32,21 +32,11 @@ OpenWrt 24.10.4 and Linux 6.6.110 on ARM64.
 
 ## Attacker model
 
-Assume a network client can reach the management panel and exploit a bug in an nginx
-worker. Give the attacker all the code execution, memory and open connections of that
-worker. The attacker can then wait for an administrator to sign in.
-
-| Boundary | What it means |
-| --- | --- |
-| Trusted components | The Linux kernel enforces restrictions. The supervisor and nginx master start the workers. The broker, privileged helpers and factory session service validate and perform operations. A compromise of these components falls outside the worker model. |
-| Worker access | The attacker can read data available to the worker, change replies, deny service and send data back over an existing browser connection. HTTPS protects traffic in transit. The worker handles the contents. |
-| Administrator login | The normal login uses a challenge and response. A malicious worker can replace the page with one that captures a password before the browser computes the response. |
-| Active session | The worker can copy session IDs it sees and submit requests with them. The broker checks the method and arguments on every request. |
-| Enforcement | The worker cannot directly start another program. For a log read, the broker checks the session and accepts a fixed ten-line request. The caller cannot supply a command or choose its arguments. |
-
-The [session and log checks](../targets/gl-mt3000/ubus-broker.rs) run outside the worker.
-In the [router tests](testing.md#web-panel), logout invalidated the tested session for a
-protected DNS read.
+The [GL-MT3000 threat model](threat-model.md) identifies the router assets,
+network entry points, trusted components, worker compromise assumptions,
+enforced boundaries and remaining attack paths on factory `4.9.0-op24`.
+Its central case grants an attacker arbitrary execution in an nginx worker;
+the worker can still alter replies and use data and sessions it sees.
 
 ## How the web server starts
 
