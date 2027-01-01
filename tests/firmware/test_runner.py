@@ -94,6 +94,7 @@ END 60001 1 2
                    "UPLOAD feedback status=401 file=present\n" + uploads +
                    "REJECT_PATH nul_prefix status=403 file=present\n"
                    "REJECT_PATH traversal status=403 file=present\n"
+                   "REJECT_HEADER ambiguous status=403 file=present\n"
                    "AUTH_FEEDBACK status=500 vm_model=missing\nEND 0 0 0\n")
         candidate = ("WORKER 60001 1 2\nUPLOAD fixed status=403 file=present\n"
                      "UPLOAD nul_prefix status=403 file=present\n"

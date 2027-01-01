@@ -61,8 +61,23 @@ test "$(sha256sum /etc/nginx/conf.d/gl.conf | cut -d' ' -f1)" = "$(cat "$root/gu
 test "$(sha256sum /etc/nginx/gl-conf.d/log_feedback.conf | cut -d' ' -f1)" = "$(cat "$root/guarded-feedback.sha256")"
 test ! -e /tmp/firmware.img
 test ! -e /tmp/upgrade_cellular/firmware.zip
-test ! -e /tmp/log_feedback/img/cannotlah-device-probe.png
-test -z "$(find /tmp/log_feedback/img -type f -print | head -n 1)"
+feedback_parent=/tmp/log_feedback
+feedback_dir=$feedback_parent/img
+test ! -L "$feedback_parent"
+test ! -L "$feedback_dir"
+test ! -e "$feedback_dir/cannotlah-device-probe.png"
+created_parent=0
+created_dir=0
+test -e "$feedback_parent" || created_parent=1
+test -e "$feedback_dir" || created_dir=1
+cleanup() {
+    rm -f /tmp/firmware.img "$feedback_dir/cannotlah-device-probe.png"
+    if test "$created_dir" = 1; then rmdir "$feedback_dir" 2>/dev/null || :; fi
+    if test "$created_parent" = 1; then rmdir "$feedback_parent" 2>/dev/null || :; fi
+}
+trap cleanup EXIT
+mkdir -p "$feedback_dir"
+test -z "$(find "$feedback_dir" -type f -print | head -n 1)"
 ready=0
 while test "$ready" -lt 10; do
     current=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -F path=/tmp/firmware.img -F size=1 http://127.0.0.1/upload)
@@ -72,8 +87,6 @@ while test "$ready" -lt 10; do
     sleep 1
 done
 test "$current" = 401
-cleanup() { rm -f /tmp/firmware.img /tmp/log_feedback/img/cannotlah-device-probe.png; }
-trap cleanup EXIT
 printf 'cannotlah-device-probe\\n' > /tmp/firmware.img
 fixed=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' -F path=/tmp/firmware.img -F size=1 http://127.0.0.1/upload)
 echo "upload_status=$fixed"
@@ -90,23 +103,32 @@ echo 'upload=401 preserved feedback=401 preserved traversal=rejected nul=rejecte
 
 
 def install():
+    state = ssh("if [ -e /usr/lib/cannotlah/factory-upload ] || "
+                "[ -e /etc/init.d/cannotlah-factory-upload-recovery ]; "
+                "then echo present; else echo absent; fi")
+    if state != "absent":
+        raise DeviceError("router already has an upload guard or recovery package")
     with tempfile.TemporaryDirectory(prefix="cannotlah-factory-upload.") as directory:
         bundle = Path(directory) / "bundle"
         factory_upload_guard.render(ROOT / "target/firmware-explore/mnt/rootfs", bundle)
-        stage = f"/tmp/cannotlah-factory-upload.{secrets.token_hex(8)}"
+        attempt = secrets.token_hex(16)
+        stage = f"/tmp/cannotlah-factory-upload.{attempt}"
         quoted = shlex.quote(stage)
-        ssh(f"mkdir -m 700 {quoted} && tar -xf - -C {quoted}", archive(bundle))
         try:
-            print(ssh(f"/bin/sh {quoted}/manage.sh install {quoted}", timeout=45), flush=True)
+            ssh(f"mkdir -m 700 {quoted} && tar -xf - -C {quoted}", archive(bundle))
+            print(ssh(f"/bin/sh {quoted}/manage.sh install {quoted} {attempt}", timeout=45), flush=True)
             print(ssh("/bin/sh -s", PROBE, timeout=30), flush=True)
             print(ssh(f"/bin/sh {REMOTE} commit"), flush=True)
             if ssh(f"/bin/sh {REMOTE} status") != "committed":
                 raise DeviceError("commit state was not confirmed")
         except (DeviceError, OSError, subprocess.TimeoutExpired):
             try:
-                print(ssh(f"/bin/sh {REMOTE} rollback", timeout=45), flush=True)
+                owner = ssh("cat /usr/lib/cannotlah/factory-upload/attempt 2>/dev/null || :")
+                current = ssh("cat /usr/lib/cannotlah/factory-upload/state 2>/dev/null || :")
+                if owner == attempt and current == "pending":
+                    print(ssh(f"/bin/sh {REMOTE} rollback-owned {attempt}", timeout=45), flush=True)
             except (DeviceError, OSError, subprocess.TimeoutExpired):
-                print("Rollback unconfirmed; the router's pending guard expires after 240 seconds.", flush=True)
+                print("Rollback unconfirmed; an armed guard retries recovery after 240 seconds.", flush=True)
             raise
         finally:
             try:

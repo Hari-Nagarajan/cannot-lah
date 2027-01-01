@@ -544,7 +544,10 @@ Update [tools/rules.csv](tools/rules.csv), the table below and the corresponding
 | Require factory deletion and guarded or confined preservation in the isolated multipart upload trial | `make firmware-vm` · `test_upload_vm_contract` |
 | Stage pinned factory upload routes with guarded handlers and reject changed source bytes | `make gates` · `test_factory_upload_bundle` |
 | Transfer only the exact pinned upload bundle to the verified lab router | `make gates` · `test_factory_upload_device_bundle` |
-| Report a restored factory route only after a live nginx reload succeeds | `make gates` · `test_factory_upload_rollback_fault` |
+| Reject repeat installation without rolling back a committed guard | `make gates` · `test_factory_upload_repeat_install` |
+| Clean only disposable feedback probe directories and preserve existing files | `make gates` · `test_factory_upload_probe_missing_directory` |
+| Keep pending recovery active after a failed restore and report success only after nginx reloads | `make gates` · `test_factory_upload_rollback_fault` |
+| Reject ambiguous multipart field headers before factory upload handling | `make firmware-vm` · `test_upload_vm_contract` |
 | Require allow and deny checks for all nine backlog rules | `make gates` · `test_backlog_gate` |
 | Reject missing altered or extra trial files | `make gates` · `test_transfer_contents` |
 | Check trial file destinations and copies | `make gates` · `test_trial_installation` |

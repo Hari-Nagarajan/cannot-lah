@@ -46,6 +46,26 @@ fn send_upload(sid: &str, path: &str, file: &[u8]) -> io::Result<u16> {
         .ok_or_else(|| io::Error::other("missing upload HTTP status"))
 }
 
+fn send_ambiguous_header() -> io::Result<u16> {
+    let body = b"--cannotlah-upload\r\nContent-Disposition: form-data; filename=\"notes\"; name=\"path\"\r\n\r\n/tmp/firmware.img\r\n--cannotlah-upload--\r\n";
+    let mut connection = TcpStream::connect("127.0.0.1:18086")?;
+    connection.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
+    write!(
+        connection,
+        "POST /upload HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: multipart/form-data; boundary=cannotlah-upload\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )?;
+    connection.write_all(body)?;
+    let mut response = Vec::new();
+    connection.read_to_end(&mut response)?;
+    String::from_utf8_lossy(&response)
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse().ok())
+        .ok_or_else(|| io::Error::other("missing malformed upload HTTP status"))
+}
+
 fn send_feedback(sid: &str) -> io::Result<u16> {
     let mut body = Vec::new();
     for (name, value) in [
@@ -126,6 +146,14 @@ fn upload_fixtures(sid: &str) -> io::Result<()> {
             println!("REJECT_PATH {label} status={status} file=present");
             fs::remove_file(marker)?;
         }
+        let firmware = fs::read("/tmp/firmware.img")?;
+        let status = send_ambiguous_header()?;
+        if status != 403 || fs::read("/tmp/firmware.img")? != firmware {
+            return Err(io::Error::other(format!(
+                "ambiguous multipart header was accepted or changed firmware: {status}"
+            )));
+        }
+        println!("REJECT_HEADER ambiguous status={status} file=present");
     }
     let feedback = send_feedback(sid)?;
     if feedback != 500 {

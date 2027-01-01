@@ -58,6 +58,17 @@ function M.allowed_path(path, feedback)
   return false
 end
 
+function M.part_name(disposition)
+  if type(disposition) ~= 'string' or #disposition > 512 then return nil end
+  for i = 1, #disposition do
+    local byte = disposition:byte(i)
+    if byte < 32 or byte == 127 then return nil end
+  end
+  local name, tail = disposition:match('^form%-data;%s*name="([%w]+)"(.*)$')
+  if not name or tail:find(';%s*name%s*=') then return nil end
+  return name
+end
+
 function M.run(vendor, feedback)
   if ngx.req.get_method() ~= 'POST' then return ngx.exit(ngx.HTTP_FORBIDDEN) end
   if feedback and not root_session(cookie_session()) then
@@ -76,7 +87,11 @@ function M.run(vendor, feedback)
       local typ, data, reason = form:read()
       if typ == 'header' and type(data) == 'table' and
          type(data[1]) == 'string' and data[1]:lower() == 'content-disposition' then
-        field = type(data[2]) == 'string' and data[2]:match('name="([%w]+)"') or nil
+        if field or (data[1] ~= 'Content-Disposition' and
+                     data[1] ~= 'content-disposition') then
+          return ngx.exit(ngx.HTTP_FORBIDDEN)
+        end
+        field = M.part_name(data[2])
         value = ''
         if not field then return ngx.exit(ngx.HTTP_FORBIDDEN) end
       elseif typ == 'body' then

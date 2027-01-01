@@ -178,6 +178,79 @@ class Rejections(unittest.TestCase):
         with self.assertRaisesRegex(upload_device.DeviceError, "linked"):
             upload_device.archive(bundle)
 
+    def test_factory_upload_repeat_install(self):
+        with patch.object(upload_device, "ssh", return_value="present") as remote:
+            with self.assertRaisesRegex(upload_device.DeviceError, "already has"):
+                upload_device.install()
+            self.assertEqual(remote.call_count, 1)
+
+        attempt = "a" * 32
+        commands = []
+
+        def raced(command, data=None, timeout=30):
+            commands.append(command)
+            if command.startswith("if [ -e"):
+                return "absent"
+            if " install " in command:
+                raise upload_device.DeviceError("existing installation appeared")
+            if command.startswith("cat /usr/lib/cannotlah/factory-upload/attempt"):
+                return "another-attempt"
+            if command.startswith("cat /usr/lib/cannotlah/factory-upload/state"):
+                return "committed"
+            return ""
+
+        with patch.object(upload_device, "ssh", side_effect=raced), \
+             patch.object(upload_device.factory_upload_guard, "render"), \
+             patch.object(upload_device, "archive", return_value=b"fixture"), \
+             patch.object(upload_device.secrets, "token_hex", return_value=attempt):
+            with self.assertRaises(upload_device.DeviceError):
+                upload_device.install()
+        self.assertFalse(any("rollback" in command for command in commands))
+
+    def test_factory_upload_probe_missing_directory(self):
+        root = self.root / "installed"
+        root.mkdir()
+        (root / "state").write_text("pending\n")
+        (root / "guarded-gl.sha256").write_text("fixture\n")
+        (root / "guarded-feedback.sha256").write_text("fixture\n")
+        gl = self.root / "gl.conf"
+        feedback = self.root / "log_feedback.conf"
+        gl.touch()
+        feedback.touch()
+        parent = self.root / "log_feedback"
+        probe = upload_device.PROBE
+        for original, replacement in (
+            (b"/usr/lib/cannotlah/factory-upload", str(root).encode()),
+            (b"/etc/nginx/conf.d/gl.conf", str(gl).encode()),
+            (b"/etc/nginx/gl-conf.d/log_feedback.conf", str(feedback).encode()),
+            (b"/tmp/firmware.img", str(self.root / "firmware.img").encode()),
+            (b"/tmp/upgrade_cellular/firmware.zip", str(self.root / "cellular.zip").encode()),
+            (b"/tmp/log_feedback", str(parent).encode()),
+        ):
+            probe = probe.replace(original, replacement)
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        for name, body in (
+            ("sha256sum", "#!/bin/sh\necho fixture  x\n"),
+            ("curl", "#!/bin/sh\nprintf 401\n"),
+            ("lua", "#!/bin/sh\nexit 0\n"),
+            ("sleep", "#!/bin/sh\nexit 0\n"),
+        ):
+            path = bin_dir / name
+            path.write_text(body)
+            path.chmod(0o755)
+        env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
+        run = subprocess.run(["sh", "-s"], input=probe, env=env, capture_output=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn(b"feedback_status=401", run.stdout)
+        self.assertFalse(parent.exists())
+        (parent / "img").mkdir(parents=True)
+        sentinel = parent / "img/sentinel.png"
+        sentinel.write_text("existing")
+        rejected = subprocess.run(["sh", "-s"], input=probe, env=env, capture_output=True)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertEqual(sentinel.read_text(), "existing")
+
     def test_factory_upload_rollback_fault(self):
         root = self.root / "installed"
         lua = self.root / "lua"
@@ -222,6 +295,12 @@ class Rejections(unittest.TestCase):
         for name in ("pidof", "nginx"):
             (bin_dir / name).chmod(0o755)
         env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
+        (root / "attempt").write_text("a" * 32 + "\n")
+        foreign = subprocess.run(["sh", manager, "rollback-owned", "b" * 32],
+                                 env=env, capture_output=True)
+        self.assertNotEqual(foreign.returncode, 0)
+        self.assertEqual((root / "state").read_text(), "committed\n")
+        self.assertEqual(route.read_text(), "guarded gl\n")
         (self.root / "reload-fail").touch()
         failed = subprocess.run(["sh", manager, "rollback"], env=env, capture_output=True)
         self.assertNotEqual(failed.returncode, 0)
@@ -258,6 +337,23 @@ class Rejections(unittest.TestCase):
                                        env=env, capture_output=True)
         self.assertEqual(boot_fallback.returncode, 0, boot_fallback.stderr)
         self.assertEqual(fallback.read_text(), "started")
+        (bin_dir / "pidof").write_text("#!/bin/sh\nexit 0\n")
+        (bin_dir / "sleep").write_text("#!/bin/sh\nexit 0\n")
+        (bin_dir / "sleep").chmod(0o755)
+        once = self.root / "reload-once"
+        once.touch()
+        (bin_dir / "nginx").write_text(
+            f"#!/bin/sh\nif [ \"$1\" = -t ]; then exit 0; fi\n"
+            f"if [ -e {once} ]; then rm {once}; exit 1; fi\nexit 0\n")
+        (root / "state").write_text("pending\n")
+        route.write_text("guarded gl\n")
+        feedback.write_text("guarded feedback\n")
+        retried = subprocess.run(["sh", manager, "guard"], env=env, capture_output=True,
+                                 timeout=10)
+        self.assertEqual(retried.returncode, 0, retried.stderr)
+        self.assertFalse(once.exists())
+        self.assertEqual((root / "state").read_text(), "restored\n")
+        self.assertFalse(ready.exists())
 
     def test_backlog_gate(self):
         with Path("tools/rules.csv").open() as source:

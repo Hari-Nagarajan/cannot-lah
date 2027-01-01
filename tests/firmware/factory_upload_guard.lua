@@ -1,6 +1,13 @@
 package.path = '/vm/?.lua;' .. package.path
 local guard = require 'factory-upload-guard'
 
+assert(guard.part_name('form-data; name="path"') == 'path')
+assert(guard.part_name('form-data; name="file"; filename="fixture.bin"') == 'file')
+assert(not guard.part_name('form-data; filename="notes"; name="path"'))
+assert(not guard.part_name('form-data; name="path"; name="file"'))
+assert(not guard.part_name('form-data; name="path"\0'))
+assert(not guard.part_name('attachment; name="path"'))
+
 for _, path in ipairs({
   '/tmp/firmware.img',
   '/tmp/upgrade_cellular/firmware.zip',

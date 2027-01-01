@@ -144,7 +144,8 @@ def validate_upload(mode, output):
                      for label in ("cellular", "openvpn", "wireguard", "firmware")]
     if mode == "guarded":
         expected += ["REJECT_PATH nul_prefix status=403 file=present",
-                     "REJECT_PATH traversal status=403 file=present"]
+                     "REJECT_PATH traversal status=403 file=present",
+                     "REJECT_HEADER ambiguous status=403 file=present"]
     if mode != "candidate":
         expected.append("AUTH_FEEDBACK status=500 vm_model=missing")
     expected.append(f"END {identity}")

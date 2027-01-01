@@ -48,7 +48,8 @@ guest deletes the markers; both protected guests preserve them. The factory
 and guarded guests also compare authenticated cellular, OpenVPN, WireGuard
 and firmware uploads using disposable bytes and file readback. The guarded
 guest rejects authenticated NUL and traversal paths. The trial records HTTP
-status and file state. It does not send feedback to the vendor cloud.
+status and file state. It also rejects a multipart header with an ambiguous
+filename before the field name. It does not send feedback to the vendor cloud.
 
 The guarded guest runs the shipped upload handlers with factory worker
 permissions. The [bundle renderer](../../tools/factory_upload_guard.py) pins
@@ -70,6 +71,8 @@ process independent of nginx and SSH, then changes the two upload routes.
 It sends disposable unauthenticated upload and feedback requests to loopback,
 checks the markers, and commits only after those checks pass. A pending
 installation restores the original routes after 240 seconds or on reboot.
+If a transient validation or reload failure prevents restoration, the guard
+retries while the installation remains pending.
 `make factory-upload-status` and `make factory-upload-rollback` inspect and
 restore an installed bundle. Live authenticated uploads still require an
 administrator session and are not part of this installer check.
