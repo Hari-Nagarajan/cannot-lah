@@ -15,6 +15,7 @@ mount -t tmpfs tmpfs /ram
 mkdir /ram/top /ram/work
 mount -t overlay overlay -o lowerdir=/rom,upperdir=/ram/top,workdir=/ram/work /fw
 for dir in proc sys dev; do mount -o bind /$dir /fw/$dir; done
+if [ "$(cat /profile)" = upload ]; then mount -t tmpfs tmpfs /fw/tmp; fi
 ip link set lo up
 touch /dev/log
 work=/tmp/cannotlah-webpath.Vm1234
@@ -50,10 +51,29 @@ fi
 cp /filter.so /fw/
 hook=""
 cgi_guard=""
+upload_route=""
+feedback_route=""
 if [ "$(cat /mode)" = candidate ]; then
     hook="init_worker_by_lua_file /install.lua;"
     cgi_guard="location ^~ /cgi-bin/ { return 403; }"
     echo "assert(package.loadlib('/filter.so', 'luaopen_cannotlah'))('$work/config')" > /fw/install.lua
+fi
+if [ "$(cat /profile)" = upload ]; then
+    if [ "$(cat /mode)" = candidate ]; then
+        mkdir -p /fw/vm
+        cp /upload-limited.lua /fw/vm/upload-limited.lua
+        upload_route="location = /upload { content_by_lua_file /vm/upload-limited.lua; }"
+        feedback_route="location = /logfeedback { return 403; }"
+    elif [ "$(cat /mode)" = guarded ]; then
+        mkdir -p /fw/vm
+        cp /factory-upload-guard.lua /factory-upload.lua /factory-logfeedback.lua /fw/vm/
+        cp /factory_upload_guard.lua /fw/vm/
+        upload_route="location = /upload { content_by_lua_file /vm/factory-upload.lua; }"
+        feedback_route="location = /logfeedback { content_by_lua_file /vm/factory-logfeedback.lua; }"
+    else
+        upload_route="location = /upload { content_by_lua_file /usr/share/gl-ngx/oui-upload.lua; }"
+        feedback_route="location = /logfeedback { content_by_lua_file /usr/share/gl-ngx/oui-log-feedback.lua; }"
+    fi
 fi
 if [ "$(cat /mode)" = candidate ]; then
     mkdir -p /sys/fs/cgroup "$work"
@@ -103,6 +123,8 @@ http {
       fastcgi_pass unix:$work/gate.sock;
     }
     $cgi_guard
+    $upload_route
+    $feedback_route
     location = /rpc {
       access_by_lua_file /vm/oui-access.lua;
       content_by_lua_file /vm/oui-rpc.lua;
@@ -122,6 +144,18 @@ identity() {
 }
 check_group
 echo "WORKER $(identity)"
+if [ "$(cat /profile)" = upload ]; then
+    if [ "$(cat /mode)" = guarded ]; then
+        chroot /fw /usr/bin/lua /vm/factory_upload_guard.lua
+    fi
+    sh /upload-probe
+    if [ "$(cat /mode)" != candidate ]; then
+        mkdir -p /fw/tmp/upgrade_cellular /fw/tmp/ovpn_upload /fw/tmp/ovpn_confirm /fw/tmp/wg_upload
+        chroot /fw /panel
+    fi
+    echo "END $(identity)"
+    poweroff -f
+fi
 find /rom/www -type f ! -path '/rom/www/cgi-bin/*' | sort > /assets
 count=0
 while read -r path; do

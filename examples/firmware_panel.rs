@@ -12,6 +12,159 @@ use std::{
 
 const URL: &str = "http://127.0.0.1:18086";
 
+fn send_upload(sid: &str, path: &str, file: &[u8]) -> io::Result<u16> {
+    let mut body = Vec::new();
+    for (name, value) in [
+        ("sid", sid.to_owned()),
+        ("size", file.len().to_string()),
+        ("path", path.to_owned()),
+    ] {
+        write!(
+            body,
+            "--cannotlah-upload\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+        )?;
+    }
+    body.extend_from_slice(b"--cannotlah-upload\r\nContent-Disposition: form-data; name=\"file\"; filename=\"fixture.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n");
+    body.extend_from_slice(file);
+    body.extend_from_slice(b"\r\n--cannotlah-upload--\r\n");
+    let mut connection = TcpStream::connect("127.0.0.1:18086")?;
+    connection.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
+    write!(
+        connection,
+        "POST /upload HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: multipart/form-data; boundary=cannotlah-upload\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )?;
+    connection.write_all(&body)?;
+    let mut response = Vec::new();
+    connection.read_to_end(&mut response)?;
+    let status = String::from_utf8_lossy(&response);
+    status
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse().ok())
+        .ok_or_else(|| io::Error::other("missing upload HTTP status"))
+}
+
+fn send_ambiguous_header() -> io::Result<u16> {
+    let body = b"--cannotlah-upload\r\nContent-Disposition: form-data; filename=\"notes\"; name=\"path\"\r\n\r\n/tmp/firmware.img\r\n--cannotlah-upload--\r\n";
+    let mut connection = TcpStream::connect("127.0.0.1:18086")?;
+    connection.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
+    write!(
+        connection,
+        "POST /upload HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: multipart/form-data; boundary=cannotlah-upload\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )?;
+    connection.write_all(body)?;
+    let mut response = Vec::new();
+    connection.read_to_end(&mut response)?;
+    String::from_utf8_lossy(&response)
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse().ok())
+        .ok_or_else(|| io::Error::other("missing malformed upload HTTP status"))
+}
+
+fn send_feedback(sid: &str) -> io::Result<u16> {
+    let mut body = Vec::new();
+    for (name, value) in [
+        ("sid", sid),
+        ("subject", "Disposable VM feedback"),
+        ("email", "fixture@example.invalid"),
+        ("description", "Synthetic upload compatibility probe"),
+        ("size", "8"),
+        ("path", "/tmp/log_feedback/img/fixture.png"),
+    ] {
+        write!(
+            body,
+            "--cannotlah-feedback\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+        )?;
+    }
+    body.extend_from_slice(b"--cannotlah-feedback\r\nContent-Disposition: form-data; name=\"file\"; filename=\"fixture.png\"\r\nContent-Type: image/png\r\n\r\nfixture\n\r\n--cannotlah-feedback--\r\n");
+    let mut connection = TcpStream::connect("127.0.0.1:18086")?;
+    connection.set_read_timeout(Some(std::time::Duration::from_secs(20)))?;
+    write!(
+        connection,
+        "POST /logfeedback HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: Admin-Token={sid}\r\nContent-Type: multipart/form-data; boundary=cannotlah-feedback\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )?;
+    connection.write_all(&body)?;
+    let mut response = Vec::new();
+    connection.read_to_end(&mut response)?;
+    let status = String::from_utf8_lossy(&response);
+    status
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse().ok())
+        .ok_or_else(|| io::Error::other("missing feedback HTTP status"))
+}
+
+fn upload_fixtures(sid: &str) -> io::Result<()> {
+    for (label, path) in [
+        ("cellular", "/tmp/upgrade_cellular/firmware.zip"),
+        ("openvpn", "/tmp/ovpn_upload/fixture.ovpn"),
+        ("wireguard", "/tmp/wg_upload/fixture.conf"),
+        ("firmware", "/tmp/firmware.img"),
+    ] {
+        let fixture = format!("cannotlah-disposable-{label}\n");
+        let status = send_upload(sid, path, fixture.as_bytes())?;
+        if status != 200 || fs::read(path)? != fixture.as_bytes() {
+            return Err(io::Error::other(format!(
+                "{label} upload or readback failed: {status}"
+            )));
+        }
+        println!(
+            "AUTH_UPLOAD {label} status={status} bytes={}",
+            fixture.len()
+        );
+    }
+    if fs::read_to_string("/mode")?.trim() == "guarded" {
+        for (label, path, marker) in [
+            (
+                "nul_prefix",
+                "/www/js/matemplateXcsv-cannotlah-probe\0wg_upload.conf",
+                "/www/js/matemplateXcsv-cannotlah-probe",
+            ),
+            (
+                "traversal",
+                "/tmp/wg_upload/../cannotlah-foreign.conf",
+                "/tmp/cannotlah-foreign.conf",
+            ),
+        ] {
+            if fs::exists(marker)? {
+                return Err(io::Error::other("disposable upload marker already exists"));
+            }
+            fs::write(marker, b"protected marker\n")?;
+            let status = send_upload(sid, path, b"standin\n")?;
+            if status != 403 || fs::read(marker)? != b"protected marker\n" {
+                return Err(io::Error::other(format!(
+                    "{label} path was accepted or changed a file"
+                )));
+            }
+            println!("REJECT_PATH {label} status={status} file=present");
+            fs::remove_file(marker)?;
+        }
+        let firmware = fs::read("/tmp/firmware.img")?;
+        let status = send_ambiguous_header()?;
+        if status != 403 || fs::read("/tmp/firmware.img")? != firmware {
+            return Err(io::Error::other(format!(
+                "ambiguous multipart header was accepted or changed firmware: {status}"
+            )));
+        }
+        println!("REJECT_HEADER ambiguous status={status} file=present");
+    }
+    let feedback = send_feedback(sid)?;
+    if feedback != 500 {
+        return Err(io::Error::other(format!(
+            "feedback VM response changed: {feedback}"
+        )));
+    }
+    println!("AUTH_FEEDBACK status={feedback} vm_model=missing");
+    Ok(())
+}
+
 fn require_luci_cgi_denied() -> io::Result<()> {
     let mut connection = TcpStream::connect("127.0.0.1:18086")?;
     connection.set_read_timeout(Some(std::time::Duration::from_secs(3)))?;
@@ -32,6 +185,9 @@ fn require_luci_cgi_denied() -> io::Result<()> {
 fn main() -> io::Result<()> {
     let password = fs::read_to_string("/guest-password")?;
     let sid = login(URL, password.trim())?;
+    if fs::read_to_string("/profile")?.trim() == "upload" {
+        return upload_fixtures(&sid);
+    }
     println!("AUTH login");
     if fs::read_to_string("/profile")?.trim() == "operations" {
         return operations(&sid);

@@ -75,7 +75,8 @@ while true do
       size = tonumber(value)
       if size > max_image then return deny(ngx.HTTP_REQUEST_ENTITY_TOO_LARGE) end
     elseif name == 'path' then
-      if value ~= '/tmp/firmware.img' then return deny() end
+      -- Never interpret a client path as a pattern or a C string prefix.
+      if value:find('%c') or value ~= '/tmp/firmware.img' then return deny() end
     elseif name == 'file' then
       if not stream or received ~= size then return deny() end
     end

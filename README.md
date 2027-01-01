@@ -136,6 +136,18 @@ There is no single profile file. For the Beryl AX, the rules live in
 | [`panel_network.rs`](targets/gl-mt3000/panel_network.rs) | Which network connections nginx and its helpers can open |
 | [`ubus-broker.rs`](targets/gl-mt3000/ubus-broker.rs) | Which privileged requests a worker can make |
 
+An opt-in [factory-compatible upload guard](targets/gl-mt3000/factory-upload-guard.lua)
+stages replacement upload routes for the factory panel. It preserves the
+factory worker's broader file permissions and is separate from the confined
+profile above. Its [firmware VM test](tests/firmware/README.md#how-the-comparison-works)
+checks unauthenticated deletion and ordinary staged uploads.
+On a verified factory GL-MT3000, `make factory-upload-install` applies this
+bundle with a 240-second automatic rollback window. It tests no-session
+uploads on the router before committing. Use `make factory-upload-status`
+to inspect the state and `make factory-upload-rollback` to restore the pinned
+factory routes. Rollback retains the inactive wrapper files and backup for
+inspection. These commands are separate from `make deploy`.
+
 This excerpt from `rpc-guard.lua` shows one group of read-only panel calls.
 
 ```lua

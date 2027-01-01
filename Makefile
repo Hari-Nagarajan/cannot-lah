@@ -44,6 +44,8 @@ check: test build
 	sh -n targets/gl-mt3000/web-deploy.sh
 	python3 -B -m unittest tests.test_web_deploy
 	sh -n targets/gl-mt3000/web-boot-rollback.sh
+	sh -n targets/gl-mt3000/factory-upload-device.sh
+	sh -n targets/gl-mt3000/factory-upload-recovery.init
 	sh -n targets/gl-mt3000/web-boot-switch-watchdog.sh
 	sh -n targets/gl-mt3000/web-boot-recovery-guard.sh
 	sh -n targets/gl-mt3000/web-boot-recovery.init
@@ -431,6 +433,17 @@ deploy-status:
 
 rollback uninstall:
 	python3 -B -m tools.web_deploy $@
+
+.PHONY: factory-upload-install factory-upload-status factory-upload-rollback
+factory-upload-install:
+	python3 -B -m tools.factory_upload_device install
+
+factory-upload-status:
+	python3 -B -m tools.factory_upload_device status
+
+factory-upload-rollback:
+	python3 -B -m tools.factory_upload_device rollback
+
 
 .PHONY: web-boot-bundle
 web-boot-bundle: web-path-build

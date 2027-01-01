@@ -218,6 +218,15 @@ BINDINGS = {
     "live-led": "tests.test_panel_trial",
     "shadow-isolation": "tests.test_panel_trial",
     "rpc-guard": "tests.test_panel_trial",
+    "upload-cleanup": "tests.test_panel_trial",
+    "upload-path": "tests.test_panel_trial",
+    "upload-vm": "tests/firmware/run.py",
+    "factory-guard": "tools/test_repository.py",
+    "factory-device": "tools/test_repository.py",
+    "factory-repeat": "tools/test_repository.py",
+    "factory-probe": "tools/test_repository.py",
+    "factory-rollback": "tools/test_repository.py",
+    "factory-header": "tests/firmware/run.py",
     "backlog-virtual": "tests.test_backlog_rules",
     "transfer": "tests.test_panel_trial",
     "installation": "tests.test_panel_trial",
@@ -257,7 +266,7 @@ def check_inventory(rows, rules, tests, steps, documentation):
         raise ValueError(f"Unregistered checks: {automated ^ BINDINGS.keys()}")
     if "test" not in rules["check"][0]:
         raise ValueError("make check must depend on test")
-    required = {goal for step in steps for goal in step[1:]} | {"verify", "release", "test", "firmware-parity"}
+    required = {goal for step in steps for goal in step[1:]} | {"verify", "release", "test", "firmware-parity", "firmware-vm"}
     if required != covered:
         raise ValueError(f"Unaccounted verification targets: {required ^ covered}")
     if inventory_text(rows) != documentation.strip():
