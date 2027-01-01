@@ -12,6 +12,39 @@ from tools import panel_trial as trial
 
 
 class TrialTests(unittest.TestCase):
+    def test_upload_preauth_cleanup(self):
+        handler = (trial.TARGET / "upload-limited.lua").read_text()
+        boot = (trial.TARGET / "nginx-boot.conf.in").read_text()
+        remote = (trial.TARGET / "web-path-remote.sh").read_text()
+        self.assertIn("location = /upload { content_by_lua_file __CANNOTLAH_RUNTIME__/lua/upload-limited.lua; }", boot)
+        self.assertIn("location = /upload { content_by_lua_file %s/lua/upload-limited.lua; }", remote)
+        self.assertNotIn("oui-upload.lua", boot + remote)
+        self.assertIn("local fields = { 'sid', 'size', 'path', 'file' }", handler)
+        self.assertIn("if field ~= fields[index] then return deny() end", handler)
+        self.assertIn("if index ~= 5 or name ~= nil then return deny() end", handler)
+        self.assertIn("if not stream or received ~= size then return deny() end", handler)
+        self.assertLess(handler.index("if name == 'file' then\n      if not stream then"),
+                        handler.index("stream:connect('unix:' .. socket_path)"))
+        for operation in ("os.remove", "os.execute", "io.open", "ngx.req.get_body_file"):
+            self.assertNotIn(operation, handler)
+
+    def test_upload_literal_path(self):
+        handler = (trial.TARGET / "upload-limited.lua").read_text()
+        check = "if value:find('%c') or value ~= '/tmp/firmware.img' then return deny() end"
+        self.assertIn(check, handler)
+        self.assertNotIn("black_white_list", handler)
+        self.assertNotIn("path:match", handler)
+        self.assertNotIn("value:match('^'", handler)
+        # The rejected forms correspond to the disclosure's NUL, prefix and
+        # staging-directory cases; only the exact fixed destination is valid.
+        paths = ("/tmp/firmware.img\x00wg_upload.conf",
+                 "/tmp/firmwareXimg-probe\x00wg_upload.conf",
+                 "/www/js/matemplateXcsv-probe\x00wg_upload.conf",
+                 "/tmp/ovpn_upload/test.ovpn", "/tmp/wg_upload/test.conf")
+        self.assertTrue(all(path != "/tmp/firmware.img" for path in paths))
+        self.assertFalse(any(ord(char) < 32 or ord(char) == 127
+                             for char in "/tmp/firmware.img"))
+
     def test_rpc_guard(self):
         guard = (trial.TARGET / "rpc-guard.lua").read_bytes()
         # Pin the exact policy exercised by tests/rpc_guard.lua.

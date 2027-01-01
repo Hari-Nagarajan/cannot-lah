@@ -383,6 +383,17 @@ Shared factory services retain their own network permissions.
 | Private bus, user 60008 | Support the FastCGI sandbox without exposing factory services |
 
 The broker, upload service and FastCGI gate use private views of the runtime directory.
+The `/upload` route uses the confined handler instead of the factory upload parser.
+It requires ordered `sid`, `size`, literal `/tmp/firmware.img` and `file` parts;
+control bytes and all other paths are rejected. A request ending after `path`
+cannot contact the stage or clean up files. The stage checks the administrator
+session before committing a file in its private runtime directory.
+An opt-in [factory-compatible upload guard](../targets/gl-mt3000/factory-upload-guard.lua)
+uses the shipped upload and feedback handlers with their original write
+permissions. It checks the administrator session and literal destination
+before their cleanup or file operations. The [offline bundle renderer](../tools/factory_upload_guard.py)
+pins the factory handlers and nginx route inputs. This mode has the factory
+worker's broader file authority; it does not use the confined worker profile.
 The three non-root mediators see one socket in a read-only filesystem and run with private network namespaces and seccomp.
 The factory proxy requires owner write permission. Each mediator keeps only the Linux capability
 `CAP_DAC_OVERRIDE` to connect to that socket. The factory permissions stay unchanged.

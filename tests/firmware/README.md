@@ -34,11 +34,45 @@ A dispatch check identifies the handler for a request.
 ## How the comparison works
 
 Each test starts with a new VM. The test runs three configurations twice for each panel.
-This gives 12 VMs. Each has one processor, 768 MiB of memory and no network adapter.
+This gives 15 VMs. Each has one processor, 768 MiB of memory and no network adapter.
 The VM has no shared folders or permanent disks. Programs inside it can communicate with each other.
 
 The Swift launcher uses Apple's Virtualization framework and a local signature.
 The VM reads the factory file system from a read-only image. It writes changes to memory.
+The first three guests compare the factory, factory-compatible guarded and
+confined upload routes with disposable markers at `/tmp/firmware.img`, under
+`/www/js` and in `/tmp/log_feedback`. Multipart
+requests send only `path` and `size`, without a session or file part. The
+second path contains a raw NUL followed by `wg_upload.conf`. The factory
+guest deletes the markers; both protected guests preserve them. The factory
+and guarded guests also compare authenticated cellular, OpenVPN, WireGuard
+and firmware uploads using disposable bytes and file readback. The guarded
+guest rejects authenticated NUL and traversal paths. The trial records HTTP
+status and file state. It does not send feedback to the vendor cloud.
+
+The guarded guest runs the shipped upload handlers with factory worker
+permissions. The [bundle renderer](../../tools/factory_upload_guard.py) pins
+the factory handlers and nginx route files, then stages replacement routes
+and three small Lua wrappers. For an extracted copy of the pinned image:
+
+```sh
+python3 -B tools/factory_upload_guard.py --factory-root target/firmware-explore/mnt/rootfs --output target/factory-upload-guard-bundle
+```
+
+The renderer does not install or activate files on a router. The confined
+profile continues to allow only firmware staging. The factory-compatible
+mode has broader worker file authority. The VM checks upload parsing and
+file readback, but cannot test vendor cloud delivery or a live cellular or
+VPN import after staging.
+For an explicitly authorized lab router, `make factory-upload-install` uses
+the pinned bundle, checks the target and factory file digests, arms a recovery
+process independent of nginx and SSH, then changes the two upload routes.
+It sends disposable unauthenticated upload and feedback requests to loopback,
+checks the markers, and commits only after those checks pass. A pending
+installation restores the original routes after 240 seconds or on reboot.
+`make factory-upload-status` and `make factory-upload-rollback` inspect and
+restore an installed bundle. Live authenticated uploads still require an
+administrator session and are not part of this installer check.
 The test starts `ubusd`, `gl-ngx-session` and the nginx web server.
 It uses a random password for that VM to sign in, send requests to `/rpc` and sign out.
 

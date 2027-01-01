@@ -539,6 +539,12 @@ Update [tools/rules.csv](tools/rules.csv), the table below and the corresponding
 | Limit hardware LED changes to explicit confined trials | `make gates` · `test_live_led` |
 | Keep isolated compatibility settings off live routers | `make gates` · `test_shadow_isolation` |
 | Reject missing or changed panel RPC restrictions | `make gates` · `test_rpc_guard` |
+| Route uploads to the confined handler and reject incomplete requests without request-driven file cleanup | `make gates` · `test_upload_preauth_cleanup` |
+| Reject control bytes and nonliteral upload destinations before staging | `make gates` · `test_upload_literal_path` |
+| Require factory deletion and guarded or confined preservation in the isolated multipart upload trial | `make firmware-vm` · `test_upload_vm_contract` |
+| Stage pinned factory upload routes with guarded handlers and reject changed source bytes | `make gates` · `test_factory_upload_bundle` |
+| Transfer only the exact pinned upload bundle to the verified lab router | `make gates` · `test_factory_upload_device_bundle` |
+| Report a restored factory route only after a live nginx reload succeeds | `make gates` · `test_factory_upload_rollback_fault` |
 | Require allow and deny checks for all nine backlog rules | `make gates` · `test_backlog_gate` |
 | Reject missing altered or extra trial files | `make gates` · `test_transfer_contents` |
 | Check trial file destinations and copies | `make gates` · `test_trial_installation` |

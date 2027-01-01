@@ -1,0 +1,40 @@
+#!/bin/sh
+# Run only in a disposable, networkless firmware guest. Each target is absent
+# before the test and lives in the guest's RAM overlay.
+set -eu
+
+probe() {
+    label=$1
+    endpoint=$2
+    path=$3
+    declared=$4
+    marker=$5
+    suffix=$6
+    mkdir -p "$(dirname "/fw$marker")"
+    [ ! -e "/fw$marker" ]
+    printf 'disposable upload marker\n' > "/fw$marker"
+    {
+        printf '%s\r\n' '--cannotlah-boundary' 'Content-Disposition: form-data; name="path"' ''
+        printf '%s' "$path"
+        if [ "$suffix" = nul ]; then printf '\000wg_upload.conf'; fi
+        printf '\r\n%s\r\n' '--cannotlah-boundary'
+        printf '%s\r\n' 'Content-Disposition: form-data; name="size"' ''
+        printf '%s\r\n' "$declared"
+        printf '%s\r\n' '--cannotlah-boundary--'
+    } > /upload-body
+    length=$(wc -c < /upload-body)
+    {
+        printf 'POST %s HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: multipart/form-data; boundary=cannotlah-boundary\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$endpoint" "$length"
+        cat /upload-body
+    } | nc -w 5 127.0.0.1 18086 > /upload-response || :
+    status=$(head -n 1 /upload-response | cut -d ' ' -f 2)
+    case "$status" in 200|401|403|413|500) ;; *) echo "unexpected upload status: $status" >&2; exit 1;; esac
+    state=removed
+    if [ -e "/fw$marker" ]; then state=present; fi
+    echo "UPLOAD $label status=$status file=$state"
+    rm -f "/fw$marker" /upload-body /upload-response
+}
+
+probe fixed /upload /tmp/firmware.img 1 /tmp/firmware.img none
+probe nul_prefix /upload /www/js/matemplateXcsv-cannotlah-probe 262145 /www/js/matemplateXcsv-cannotlah-probe nul
+probe feedback /logfeedback /tmp/log_feedback/img/cannotlah-probe.png 1 /tmp/log_feedback/img/cannotlah-probe.png none

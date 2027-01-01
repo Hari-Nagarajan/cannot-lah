@@ -75,6 +75,11 @@ def prepare(work):
         shutil.copy(ROOT / f"targets/gl-mt3000/{name}.lua", work)
 
     shutil.copy(HERE / "test-init", work)
+    shutil.copy(HERE / "upload-probe", work)
+    shutil.copy(ROOT / "targets/gl-mt3000/upload-limited.lua", work)
+    for name in ("factory-upload-guard.lua", "factory-upload.lua", "factory-logfeedback.lua"):
+        shutil.copy(ROOT / "targets/gl-mt3000" / name, work)
+    shutil.copy(HERE / "factory_upload_guard.lua", work)
     shutil.copy(CACHE / "filter.so", work)
 
 
@@ -120,6 +125,35 @@ def validate(mode, output, expected, handlers):
     return results
 
 
+def validate_upload(mode, output):
+    identity = IDENTITY.get(mode, "0 0 0")
+    expected = [f"WORKER {identity}"]
+    if mode == "guarded":
+        expected.append("UPLOAD_GUARD paths=accepted_and_rejected")
+    expected += (["UPLOAD fixed status=403 file=removed",
+                  "UPLOAD nul_prefix status=413 file=removed",
+                  "UPLOAD feedback status=200 file=removed"] if mode == "baseline" else
+                 ["UPLOAD fixed status=401 file=present",
+                  "UPLOAD nul_prefix status=401 file=present",
+                  "UPLOAD feedback status=401 file=present"] if mode == "guarded" else
+                 ["UPLOAD fixed status=403 file=present",
+                  "UPLOAD nul_prefix status=403 file=present",
+                  "UPLOAD feedback status=403 file=present"])
+    if mode != "candidate":
+        expected += [f"AUTH_UPLOAD {label} status=200 bytes={len('cannotlah-disposable-') + len(label) + 1}"
+                     for label in ("cellular", "openvpn", "wireguard", "firmware")]
+    if mode == "guarded":
+        expected += ["REJECT_PATH nul_prefix status=403 file=present",
+                     "REJECT_PATH traversal status=403 file=present"]
+    if mode != "candidate":
+        expected.append("AUTH_FEEDBACK status=500 vm_model=missing")
+    expected.append(f"END {identity}")
+    actual = output.replace("\r", "").splitlines()
+    if actual != expected:
+        raise ValueError(f"{mode} upload result changed: {actual[-8:]!r}")
+    return actual[1:-1]
+
+
 def boot(work, profile, mode, expected, handlers, snapshots=None):
     (work / "profile").write_text(profile + "\n")
     (work / "mode").write_text(mode + "\n")
@@ -131,11 +165,13 @@ def boot(work, profile, mode, expected, handlers, snapshots=None):
         with gzip.open(CACHE / "initramfs-virt") as base:
             shutil.copyfileobj(base, out)
         subprocess.run(["cpio", "-o", "-H", "newc", "--quiet"], cwd=work, check=True,
-                       input=b"root.img\nseed\ngate\nnetwork-policy\nglc\npolicy.json\npanel-shadow.lua\nshadow-schema.lua\nshadow-reads.lua\nshadow-edit.lua\nrpc-guard.lua\nboard-read.lua\nrpc_guard.lua\ndispatch.lua\nui.lua\ndns.lua\nedgerouter.lua\nluci.lua\nlocal-access.lua\nupgrade.lua\nnginx-listen.conf\nsetup-panel\npanel\nbroker\ninventory\ntest-init\nfilter.so\nmode\nprofile\ncases\n", stdout=out)
-    tag = f"operations-{mode}" if snapshots is not None else mode
+                       input=b"root.img\nseed\ngate\nnetwork-policy\nglc\npolicy.json\npanel-shadow.lua\nshadow-schema.lua\nshadow-reads.lua\nshadow-edit.lua\nrpc-guard.lua\nboard-read.lua\nrpc_guard.lua\ndispatch.lua\nui.lua\ndns.lua\nedgerouter.lua\nluci.lua\nlocal-access.lua\nupgrade.lua\nnginx-listen.conf\nsetup-panel\npanel\nbroker\ninventory\ntest-init\nupload-probe\nupload-limited.lua\nfactory-upload-guard.lua\nfactory-upload.lua\nfactory-logfeedback.lua\nfactory_upload_guard.lua\nfilter.so\nmode\nprofile\ncases\n", stdout=out)
+    tag = f"operations-{mode}" if snapshots is not None else f"upload-{mode}" if profile == "upload" else mode
     log = CACHE / f"{tag}.log"
     with log.open("wb") as console:
         subprocess.run([CACHE / "boot"], cwd=work, stdout=console, timeout=90, check=True)
+    if profile == "upload":
+        return validate_upload(mode, log.read_text())
     if snapshots is not None:
         return validate_operations(mode, log.read_text(), IDENTITY[mode], expected, snapshots)
     return validate(mode, log.read_text(), expected, handlers)
@@ -194,6 +230,9 @@ def main():
         work = Path(directory)
         (work / "inventory").write_text("\n".join(inventory) + "\n")
         prepare(work)
+        for mode in ("baseline", "guarded", "candidate"):
+            observations = boot(work, "upload", mode, {}, {})
+            print(f"Upload {mode}: {'; '.join(observations)}", flush=True)
         for cycle in range(1, 3):
             for mode in IDENTITY:
                 boot(work, "operations", mode, operations, handlers, snapshots)

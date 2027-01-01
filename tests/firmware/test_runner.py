@@ -1,7 +1,7 @@
 import unittest
 
 from operations import normalize, outcome, validate_operations
-from run import require_parity, validate, verification_map, HERE
+from run import require_parity, validate, validate_upload, verification_map, HERE
 from pathlib import Path
 import tempfile
 
@@ -81,6 +81,44 @@ END 60001 1 2
         ]:
             with self.subTest(change=replacement), self.assertRaises(ValueError):
                 validate("candidate", self.output.replace(original, replacement), self.expected, {"led.get_config": "lua"})
+
+    def test_upload_vm_contract(self):
+        uploads = "".join(f"AUTH_UPLOAD {label} status=200 bytes={len('cannotlah-disposable-') + len(label) + 1}\n"
+                          for label in ("cellular", "openvpn", "wireguard", "firmware"))
+        baseline = ("WORKER 0 0 0\nUPLOAD fixed status=403 file=removed\n"
+                    "UPLOAD nul_prefix status=413 file=removed\n"
+                    "UPLOAD feedback status=200 file=removed\n" + uploads +
+                    "AUTH_FEEDBACK status=500 vm_model=missing\nEND 0 0 0\n")
+        guarded = ("WORKER 0 0 0\nUPLOAD_GUARD paths=accepted_and_rejected\n"
+                   "UPLOAD fixed status=401 file=present\nUPLOAD nul_prefix status=401 file=present\n"
+                   "UPLOAD feedback status=401 file=present\n" + uploads +
+                   "REJECT_PATH nul_prefix status=403 file=present\n"
+                   "REJECT_PATH traversal status=403 file=present\n"
+                   "AUTH_FEEDBACK status=500 vm_model=missing\nEND 0 0 0\n")
+        candidate = ("WORKER 60001 1 2\nUPLOAD fixed status=403 file=present\n"
+                     "UPLOAD nul_prefix status=403 file=present\n"
+                     "UPLOAD feedback status=403 file=present\nEND 60001 1 2\n")
+        for transcript, mode in ((baseline, "baseline"), (guarded, "guarded"), (candidate, "candidate")):
+            self.assertTrue(validate_upload(mode, transcript))
+            for original, changed in (("file=removed", "file=present"),
+                                      ("file=present", "file=removed"),
+                                      ("status=403", "status=200"),
+                                      ("status=200", "status=401"),
+                                      ("END", "FAILED")):
+                if original in transcript:
+                    with self.subTest(mode=mode, change=changed), self.assertRaises(ValueError):
+                        validate_upload(mode, transcript.replace(original, changed, 1))
+        probe = (HERE / "upload-probe").read_text()
+        self.assertIn("printf '\\000wg_upload.conf'", probe)
+        self.assertIn("probe fixed /upload /tmp/firmware.img 1", probe)
+        self.assertIn("probe nul_prefix /upload /www/js/matemplateXcsv", probe)
+        self.assertIn("probe feedback /logfeedback", probe)
+        self.assertNotIn('name="sid"', probe)
+        self.assertNotIn('name="file"', probe)
+        guest = (HERE / "test-init").read_text()
+        self.assertIn("content_by_lua_file /usr/share/gl-ngx/oui-upload.lua", guest)
+        self.assertIn("content_by_lua_file /vm/upload-limited.lua", guest)
+        self.assertIn("content_by_lua_file /vm/factory-upload.lua", guest)
 
 
 class OperationChecks(unittest.TestCase):

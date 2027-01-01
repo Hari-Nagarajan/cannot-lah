@@ -1,0 +1,17 @@
+#!/bin/sh /etc/rc.common
+# Restore a pending upload trial before nginx starts after an unexpected reboot.
+START=79
+USE_PROCD=1
+boot() {
+    root=/usr/lib/cannotlah/factory-upload
+    if [ "$(cat "$root/state" 2>/dev/null)" = pending ]; then
+        /bin/sh "$root/manage.sh" rollback || /etc/init.d/cannotlah-factory-upload-recovery start
+    fi
+}
+start_service() {
+    root=/usr/lib/cannotlah/factory-upload
+    [ "$(cat "$root/state" 2>/dev/null)" = pending ] || return 0
+    procd_open_instance
+    procd_set_param command /bin/sh "$root/manage.sh" guard
+    procd_close_instance
+}
