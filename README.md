@@ -6,11 +6,12 @@ update and still have vulnerable devices. They rely on vendors to fix
 firmware bugs and keep supporting older hardware.
 
 **I built CannotLah to stop a bug in one service from giving an attacker
-control of the whole device.** It sandboxes the existing admin panel on
-the GL.iNet Beryl AX travel router, limiting what the panel can do even
-after an attacker takes it over.
+control of the whole device.** I started with the GL.iNet Beryl AX travel
+router’s admin panel because it handles requests from the network and
+has access to sensitive settings. A bug in the code that handles a file
+upload shouldn’t let someone run commands as root.
 
-AI coding agents make it economical for the community to build a sandbox
+AI coding agents make it economical for the community to build a security
 profile once per model and firmware version and share it with everyone
 running that build.
 
@@ -22,10 +23,19 @@ Different bugs can give an attacker the same power. If a service never
 needs to launch another program, I can block that action whether the
 attacker exploits a known vulnerability or a bug nobody has found yet.
 
-On the Beryl AX, CannotLah runs the existing nginx workers without root
-privileges. Each worker has private mount and network namespaces. For
-privileged operations, it has to ask a [broker](targets/gl-mt3000/ubus-broker.rs)
-that checks the session and allows only specific requests.
+On the Beryl AX, nginx workers serve the admin pages and handle API
+requests. CannotLah runs each worker without root privileges and uses
+Linux namespaces to limit which files and network interfaces it can see.
+
+When a worker needs privileged access, it sends a request to a separate
+[broker](targets/gl-mt3000/ubus-broker.rs). The broker checks the session,
+the operation and its arguments.
+
+A [compromised worker](docs/architecture.md#attacker-model) still serves
+the login page. It can show a fake form to steal a password or reuse a
+session token from your browser. That’s why the broker checks more than
+your identity. Even with an administrator’s session, the worker can read
+the router’s DNS settings but can’t change where it sends DNS queries.
 
 [![Four Beryl AX examples. CannotLah blocks private downloads, program launches by the upload parser, unlisted RPC scripts and shell launches from the log viewer. Select the diagram to compare each attack with a normal request.](docs/attack-path.svg)][diagram]
 
@@ -35,13 +45,14 @@ that checks the session and allows only specific requests.
   nginx reply to your browser but block new outbound IPv4 and IPv6
   connections, including from the master process.
 
-A [hijacked worker](docs/architecture.md#attacker-model) still controls the
-page you see. It can show a fake login form, steal passwords and reuse a
-session token for operations the broker permits.
-
-[Explore the interactive diagram][diagram] · [Compare sandboxing tools](docs/architecture.md#retrofitting-vendor-firmware)
+[Explore the interactive diagram][diagram] · [Compare Linux security tools](docs/architecture.md#retrofitting-vendor-firmware)
 
 ## Project scope
+
+The current rules cover the admin panel and its helpers. Other services
+need their own rules. For example, a DNS resolver needs to send queries
+to upstream servers. Applying the web server’s outbound connection rules
+to the resolver would break DNS.
 
 I’m targeting Linux devices where the owner has root access over SSH.
 The [kernel](docs/architecture.md#supported-hardware) needs
@@ -98,17 +109,20 @@ See the [nine functions](tools/backlog_rules.py) and their
 
 ## Sharing the work
 
-The expensive part of sandboxing a device is figuring out which permissions
-each service needs. I use coding agents to trace requests through the
+The expensive part is figuring out which permissions each service needs.
+I use coding agents to trace requests through the
 firmware, draft rules and write tests for the features I use.
 
 I share the rules, compatibility tests and recovery procedure as a security
 profile. When a vendor ships an update, the next person can run the tests
 against the new firmware and see which rules need to change.
 
-Next I want to apply the same approach to other devices. For example, a
-service that reports a PDU’s power consumption shouldn’t have permission
-to switch off an outlet.
+Enterprise PDUs are one place I’d like to try this approach. In a data center,
+the same PDU can power several servers and switches. [Claroty researchers][pdu]
+found flaws in Dataprobe’s iBoot-PDU that let an attacker run code
+without signing in, either through the web interface or through the cloud
+management service. An attacker could cut power to everything plugged
+into the unit.
 
 ### What a profile looks like
 
@@ -171,8 +185,6 @@ version. Only the Beryl AX on `4.9.0-op24` works today.
 5. Open a pull request. Include the model, firmware version, test results and
    how to restore the device. List [router results](DEVELOPMENT.md#test-the-beryl-ax)
    separately and say what you didn’t test.
-
-Leave passwords, keys, device data and firmware images out of the pull request.
 
 #### Add a device or firmware version
 
@@ -279,6 +291,7 @@ See [startup and recovery](docs/architecture.md#startup-and-recovery).
 - [Mozilla Public License 2.0](LICENSE)
 
 [diagram]: https://cannot-lah.github.io/attack-path.html
+[pdu]: https://claroty.com/team82/research/jumping-nat-to-shut-down-electric-devices
 [asu]: https://news.engineering.asu.edu/2026/07/researchers-race-against-routers-and-hackers/
 [mtrends]: https://cloud.google.com/blog/topics/threat-intelligence/m-trends-2026
 [patch]: https://talos.talosintelligence.com/vulnerability_reports/TALOS-2025-2306
